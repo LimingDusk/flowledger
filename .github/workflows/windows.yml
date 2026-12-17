@@ -1,0 +1,26 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build local-only interface
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          node scripts/web.cjs
+      - name: Build and test Windows desktop with a synthetic PDF
+        run: ./scripts/desk.ps1
+

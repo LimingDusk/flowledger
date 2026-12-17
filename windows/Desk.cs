@@ -1,0 +1,280 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace FlowLedger.Desktop
+{
+    internal sealed class Desk : Form
+    {
+        const string Host = "flowledger.local";
+        const string Origin = "https://" + Host + "/";
+        const string Index = Origin + "index.html";
+        const string BlobOrigin = "blob:" + Origin;
+        const string RuntimePage = "https://developer.microsoft.com/microsoft-edge/webview2/";
+        static readonly string LogName = Path.GetFullPath("desk-smoke.log");
+
+        readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill };
+        readonly bool testing;
+        readonly ToolStripStatusLabel status = new ToolStripStatusLabel {
+            Spring = true, TextAlign = ContentAlignment.MiddleLeft, AutoToolTip = false
+        };
+        readonly Timer watchdog = new Timer { Interval = 90000 };
+        bool finishing;
+        int exitCode;
+
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            bool smoke = Array.IndexOf(args, "--smoke-test") >= 0;
+            int k = Array.IndexOf(args, "--status");
+            string message = k >= 0 && k + 1 < args.Length ? args[k + 1] : "本地流水复核";
+            try
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+                using (var desk = new Desk(smoke, message))
+                {
+                    Application.Run(desk);
+                    return desk.exitCode;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (smoke) Log(ex.ToString());
+                else MessageBox.Show("无法启动桌面应用，请确认已完整解压发行包，并安装 Microsoft Edge WebView2 运行时。\n"
+                    + RuntimePage + "\n" + ex.GetType().Name, "流水复核", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
+        }
+
+        static void Log(string message)
+        {
+            try { File.AppendAllText(LogName, DateTime.UtcNow.ToString("O") + " " + message + Environment.NewLine); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            Console.WriteLine(message);
+        }
+
+        Desk(bool smoke, string message)
+        {
+            testing = smoke;
+            exitCode = smoke ? 1 : 0;
+            Text = smoke ? "FlowLedger · 模拟账单自检" : "FlowLedger · 贷前流水复核";
+            AutoScaleMode = AutoScaleMode.Dpi;
+            StartPosition = FormStartPosition.CenterScreen;
+            MinimumSize = new Size(800, 540);
+            var area = Screen.PrimaryScreen.WorkingArea;
+            Size = new Size(Math.Min(1360, area.Width), Math.Min(940, area.Height));
+            status.Text = message;
+            status.ToolTipText = message;
+            var strip = new StatusStrip { SizingGrip = false, ShowItemToolTips = true };
+            var options = new ToolStripButton("更新设置") { DisplayStyle = ToolStripItemDisplayStyle.Text };
+            string home = Environment.GetEnvironmentVariable("FLOWLEDGER_HOME");
+            string launcher = null;
+            if (!smoke && !string.IsNullOrWhiteSpace(home) && Path.IsPathRooted(home)
+                && !home.StartsWith(@"\\", StringComparison.Ordinal))
+                launcher = Path.Combine(home, "FlowLedger.exe");
+            options.Enabled = File.Exists(launcher);
+            options.Click += (s, e) =>
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(launcher, "--settings") {
+                        WorkingDirectory = home, UseShellExecute = false
+                    });
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "无法打开更新设置，请重新启动 FlowLedger。\n" + ex.GetType().Name,
+                        "更新设置", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
+            strip.Items.Add(status);
+            strip.Items.Add(options);
+            Controls.Add(browser);
+            Controls.Add(strip);
+            Shown += Initialize;
+            watchdog.Tick += (s, e) => Fail("桌面界面自检超时。");
+            FormClosed += (s, e) => { finishing = true; watchdog.Dispose(); };
+        }
+
+        async void Initialize(object sender, EventArgs args)
+        {
+            try
+            {
+                if (testing)
+                {
+                    Log("Starting isolated WebView2 test.");
+                    watchdog.Start();
+                }
+                string assets = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "web");
+                if (!File.Exists(Path.Combine(assets, "index.html")))
+                {
+                    Fail("缺少 web\\index.html。请重新解压完整发行包。");
+                    return;
+                }
+                string profile = testing
+                    ? Path.Combine(Path.GetTempPath(), "FlowLedger-test-" + Guid.NewGuid().ToString("N"))
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "FlowLedger", "WebView2");
+                var env = await CoreWebView2Environment.CreateAsync(null, profile);
+                if (finishing) return;
+                var controller = env.CreateCoreWebView2ControllerOptions();
+                controller.IsInPrivateModeEnabled = true;
+                await browser.EnsureCoreWebView2Async(env, controller);
+                if (finishing) return;
+                var core = browser.CoreWebView2;
+                var settings = core.Settings;
+                settings.AreHostObjectsAllowed = false;
+                settings.IsWebMessageEnabled = false;
+                settings.IsGeneralAutofillEnabled = false;
+                settings.IsPasswordAutosaveEnabled = false;
+                settings.AreDevToolsEnabled = false;
+                settings.IsStatusBarEnabled = false;
+                settings.AreDefaultContextMenusEnabled = false;
+                settings.AreBrowserAcceleratorKeysEnabled = false;
+                settings.IsZoomControlEnabled = true;
+                core.SetVirtualHostNameToFolderMapping(Host, assets, CoreWebView2HostResourceAccessKind.Deny);
+                core.NewWindowRequested += (s, e) => e.Handled = true;
+                core.PermissionRequested += (s, e) => e.State = CoreWebView2PermissionState.Deny;
+                core.NavigationStarting += (s, e) => e.Cancel = !String.Equals(Index, e.Uri, StringComparison.Ordinal);
+                core.FrameNavigationStarting += (s, e) => e.Cancel = true;
+                core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All,
+                    CoreWebView2WebResourceRequestSourceKinds.All);
+                core.WebResourceRequested += (s, e) =>
+                {
+                    string uri = e.Request.Uri;
+                    if (uri.StartsWith(Origin, StringComparison.Ordinal) ||
+                        uri.StartsWith(BlobOrigin, StringComparison.Ordinal) ||
+                        uri.StartsWith("data:", StringComparison.Ordinal)) return;
+                    e.Response = env.CreateWebResourceResponse(null, 403, "Blocked", "Content-Length: 0");
+                };
+                core.DownloadStarting += SaveExport;
+                core.NavigationCompleted += async (s, e) =>
+                {
+                    if (finishing) return;
+                    if (!e.IsSuccess)
+                    {
+                        if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+                            Fail("页面加载失败，错误代码 " + e.WebErrorStatus);
+                        return;
+                    }
+                    if (!testing) return;
+                    try { await SmokeTest(core); }
+                    catch (Exception ex) { Fail(ex.ToString()); }
+                };
+                if (testing) Log("Runtime " + env.BrowserVersionString + ". Loading packaged app.");
+                core.Navigate(Index);
+            }
+            catch (WebView2RuntimeNotFoundException ex)
+            {
+                Fail("需要 Microsoft Edge WebView2 Evergreen 运行时。请从微软官网下载并安装。\n"
+                    + RuntimePage + "\n选择 Evergreen Standalone Installer（x64）。", ex);
+            }
+            catch (Exception ex)
+            {
+                Fail("界面初始化失败，请检查发行文件并更新 Microsoft Edge WebView2 运行时。\n"
+                    + RuntimePage + "\n" + ex.GetType().Name, ex);
+            }
+        }
+
+        // Only consented exports from the app's own in-memory URLs can write to disk.
+        void SaveExport(object sender, CoreWebView2DownloadStartingEventArgs e)
+        {
+            if (finishing || testing || !e.DownloadOperation.Uri.StartsWith(BlobOrigin, StringComparison.Ordinal))
+            {
+                e.Cancel = true;
+                return;
+            }
+            string ext = Path.GetExtension(e.ResultFilePath).ToLowerInvariant();
+            if (ext != ".html" && ext != ".csv") { e.Cancel = true; return; }
+            e.Handled = true;
+            var deferral = e.GetDeferral();
+            // Return from the WebView callback before entering a modal WinForms loop.
+            BeginInvoke((Action)(() =>
+            {
+                try
+                {
+                    using (var dialog = new SaveFileDialog {
+                        FileName = Path.GetFileName(e.ResultFilePath),
+                        AddExtension = true, DefaultExt = ext.Substring(1),
+                        Filter = ext == ".csv" ? "CSV 表格 (*.csv)|*.csv" : "HTML 汇总报告 (*.html)|*.html",
+                        Title = "将流水分析结果保存到本机",
+                        OverwritePrompt = true, RestoreDirectory = true
+                    })
+                    {
+                        if (dialog.ShowDialog(this) != DialogResult.OK ||
+                            !String.Equals(Path.GetExtension(dialog.FileName), ext, StringComparison.OrdinalIgnoreCase))
+                        {
+                            e.Cancel = true;
+                            return;
+                        }
+                        e.ResultFilePath = dialog.FileName;
+                        e.DownloadOperation.StateChanged += (s, a) =>
+                        {
+                            var op = (CoreWebView2DownloadOperation)s;
+                            if (!finishing && op.State == CoreWebView2DownloadState.Interrupted)
+                                status.Text = "导出未完成，请检查目标位置并重试。";
+                        };
+                    }
+                }
+                catch (Exception)
+                {
+                    e.Cancel = true;
+                    status.Text = "无法保存文件，请更换目标位置并重试。";
+                }
+                finally { deferral.Complete(); }
+            }));
+        }
+
+        async Task SmokeTest(CoreWebView2 core)
+        {
+            const string visible = "const visible=s=>{const el=document.querySelector(s);return !!(el&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')};";
+            string ready = await core.ExecuteScriptAsync("(()=>{" + visible +
+                "if(!visible('#start')||!visible('#demo'))return false;document.querySelector('#demo').click();return true})()");
+            if (ready != "true") throw new InvalidOperationException("Start screen or demo button missing.");
+            Log("Clicked demo button.");
+            for (int i = 0; i < 200 && !finishing; i++)
+            {
+                await Task.Delay(200);
+                if (finishing) return;
+                string result = await core.ExecuteScriptAsync("(()=>{" + visible +
+                    @"if(visible('#error'))return document.querySelector('#error').innerText.slice(0,350);
+                    if(!visible('#app')||!visible('#cards')||!visible('#clear'))return false;
+                    const cards=document.querySelector('#cards').innerText;
+                    if(!cards.replace(/,/g,'').includes('19600.00'))return 'Unexpected demo net amount: '+cards.slice(0,280);
+                    document.querySelector('#clear').click();
+                    return visible('#start')&&!visible('#app')&&document.querySelector('#cards').textContent===''})()");
+                if (result == "true")
+                {
+                    Log("PASS: demo rendered 19,600.00; clear returned to the empty start screen.");
+                    exitCode = 0;
+                    finishing = true;
+                    BeginInvoke((Action)Close);
+                    return;
+                }
+                if (result != "false") throw new InvalidOperationException("Demo error: " + result);
+            }
+            if (!finishing) throw new TimeoutException("Demo did not render in 40 seconds.");
+        }
+
+        void Fail(string detail, Exception ex = null)
+        {
+            if (finishing) return;
+            finishing = true;
+            exitCode = 1;
+            if (testing) Log(detail + (ex == null ? "" : Environment.NewLine + ex));
+            BeginInvoke((Action)(() =>
+            {
+                if (!testing) MessageBox.Show(this, detail, "流水复核", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close();
+            }));
+        }
+    }
+}

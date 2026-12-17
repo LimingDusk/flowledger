@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>贷前流水分析 · 多银行版</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#182e39;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;--ink:#163544;--muted:#5e737f;--teal:#007b70;--red:#b65332;--line:#e1e8ea}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{max-width:1250px;padding:0 32px;margin:auto}
+.flex,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row{justify-content:space-between}
+header .wrap{min-height:68px;padding-top:12px;padding-bottom:12px}
+.logo{font-size:19px;font-weight:650;letter-spacing:1px;gap:10px}
+.logo svg{background:#006f66;color:white;border-radius:10px;padding:6px}
+button,input,select{font:inherit;color:inherit;padding:8px 13px;border:1px solid #d6e0e2;border-radius:8px;background:white;max-width:100%}
+button,select,summary,input[type=checkbox],label{cursor:pointer}
+button{font-weight:500;transition:background .15s}button:hover,summary:hover{background:#eff6f5}button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--teal);color:white;border-color:transparent}.primary:hover{background:#006157}
+small,.small,footer{font-size:13px;color:var(--muted)}.safe{color:var(--teal);display:flex;align-items:center;gap:6px;font-size:13px}
+h1,h2,h3,p{margin:0}h1{font-size:26px;font-weight:650;letter-spacing:.5px}h2{font-size:17px}h3{font-size:14px;font-weight:500}
+section,.panel,details{border-radius:14px;background:white;border:1px solid var(--line)}
+section,.panel{padding:20px 23px}
+#start{max-width:800px;margin:8vh auto;text-align:center}
+#start h1{font-size:32px;margin-bottom:8px}
+#drop{margin:32px auto 20px;padding:56px 20px;border:1.5px dashed #96bdb9;background:#fcfefe}
+#drop svg{color:var(--teal);margin-bottom:14px}
+#drop .primary{font-size:16px;padding:11px 34px;margin:22px auto 14px}
+#drop.over{background:#e1f3f0}
+#error{padding:14px 20px;border-radius:10px;margin:20px auto;background:#fff0e7;color:#943918;white-space:pre-wrap}
+#title{margin:26px 0 17px}
+.grid,.split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+.split{grid-template-columns:1.6fr 1fr}
+.grid section:first-child{background:#103e42;color:white;border-color:transparent}
+.grid section:first-child small{color:#c1dbd9}
+.big{font:600 clamp(25px,2.45vw,34px)/1.32 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;letter-spacing:-.7px;margin:9px 0 6px}
+.plus{color:var(--teal)}.minus{color:var(--red)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;background:#149889;margin:0 5px 0 9px}.out{background:#e79260}
+details{margin:16px 0;overflow:hidden}summary{padding:13px 21px;color:var(--teal);font-weight:600}
+summary small{margin-left:15px;font-weight:400}
+#controls{padding:0 22px 18px}
+#controls p{margin:10px 0 0;max-width:98ch}
+input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;vertical-align:-3px;margin:0 6px 0 0}
+input[type=number]{width:80px;padding:5px 8px}
+#rules{gap:12px 24px;border-top:1px solid var(--line);padding-top:14px}
+#chart{display:flex;min-width:490px;height:208px;gap:3px;margin:12px 0 6px}
+.scroller{overflow:auto}
+#chart button{padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1;color:var(--muted);font-size:12px;border-radius:4px}
+#chart button:hover,#chart button.active{background:#eff6f5;color:var(--teal)}
+.bars{height:152px;display:flex;align-items:flex-end;gap:3px;justify-content:center;width:100%;border-bottom:1px solid #d4dfe1;background:repeating-linear-gradient(to top,transparent 0,transparent 49px,#e9eff0 49px,#e9eff0 50px)}
+.bars i{display:block;border-radius:3px 3px 0 0;background:#149889;width:25%;max-width:15px}.bars i+i{background:#e79260}
+.tick{padding:8px 0 4px}
+#hint{font-size:13px;color:var(--muted);min-height:21px}
+#breakdown .row{padding:9px 0;border-bottom:1px solid var(--line)}
+#breakdown .row:last-child{border:0}
+.link{color:var(--teal);padding:2px 0;background:none;border:0;border-radius:2px}
+.link:hover{text-decoration:underline}
+#analysis{padding:0;overflow:hidden;margin:16px auto}
+nav{padding:0 22px;gap:24px;border-bottom:1px solid var(--line)}
+nav button{border:0;border-radius:0;padding:16px 0 12px;color:var(--muted);border-bottom:3px solid transparent;font-size:15px}
+nav .active{font-weight:650;color:var(--teal);border-color:var(--teal)}
+#bar{padding:14px 22px}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}td,th{border-bottom:1px solid #eaf0f1;padding:12px 18px}
+th{background:#f7f9fa;font-weight:500;color:var(--muted);font-size:13px}
+td:first-child,th:first-child,.left{text-align:left;padding-left:22px}tr:hover{background:#fafcfb}tfoot{font-weight:650;background:#f5f9f9}
+#pages{padding:14px 22px}
+#pages:empty,#filters:empty{display:none}
+#filters{padding:0 22px 14px}
+.badge{font-size:12px;padding:3px 8px;border-radius:5px;background:#eef2f3;color:#566773;display:inline-block}.ok{background:#e1f4ed;color:#006255}
+.note{white-space:normal;overflow-wrap:anywhere;min-width:155px;max-width:250px;font-size:12px;color:var(--muted)}
+#footer{margin:20px 0 42px}
+#footer p{margin:5px 0}
+#notice{padding:12px 0}
+.sub{font-weight:400;color:var(--muted)}
+#groupsBody td{vertical-align:top}
+#groupsBody .leg{padding:3px 0}
+#manual{margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:960px){.wrap{padding:0 16px}.split{grid-template-columns:1fr}.grid{gap:8px}section,.panel{padding:16px}.big{font-size:22px}}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.grid section{padding:14px 17px}.big{font-size:25px;margin:5px 0}nav{gap:0 16px;padding:0 14px}nav button{font-size:14px}#title{margin:14px 0}#title h1{font-size:22px}summary small{display:block;margin:4px 0 0}header .safe{display:none}#start h1{font-size:25px}#bar,#filters{padding:12px}#start{margin:5vh auto}.wrap{padding:0 12px}}
+#start{margin:4vh auto 30px}#drop{margin:20px auto 16px;padding:25px 16px}#drop svg{margin-bottom:4px}#demo{font-size:16px;padding:11px 20px;margin-left:6px}#drop .primary{margin:13px auto}#template{font-size:14px}
+.guide{text-align:left;margin-bottom:14px;padding:18px 24px}.guide p{margin-top:8px}.guide b{color:var(--teal)}
+#warn{padding:10px 14px;border-radius:8px;background:#fff2de;color:#894608;margin:10px auto}
+#features{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:16px 0;color:var(--muted);font-size:13px}
+#features b{display:block;font-size:19px;color:var(--ink);font-weight:600}
+#owner{width:155px}.cat{font-size:13px;padding:6px}#explain{line-height:1.7}
+@media(max-width:950px){#features{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){#features{grid-template-columns:repeat(2,1fr)}#features b{font-size:17px}#demo,#drop .primary{padding:11px 14px;font-size:15px}.guide{padding:15px}#drop{padding:19px 6px}.logo{font-size:17px}#title .flex{gap:8px}#title .flex label{width:100%}#title button,header button{font-size:13px;padding:8px 9px}#tabs{display:grid;grid-template-columns:repeat(3,1fr)}td,th{padding:9px 10px;font-size:13px}#table table{font-size:13px}input,select{font-size:16px}.cat{max-width:130px}#start{margin-top:20px}}
+
+
+body{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #319e91;outline-offset:2px}
+.scenePick{display:inline-flex;align-items:center;gap:12px;color:var(--ink);margin-top:18px}
+.scenePick select,#scene{padding:6px 15px;color:var(--teal);background:#f8fcfc;border-color:#c2dbd8}
+#features{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 18px}
+#features b{font-size:20px;margin-top:2px;overflow-wrap:anywhere}
+#features>div,#balances>div{padding-left:12px;border-left:2px solid #dfe9e9}
+#features>div:nth-last-child(-n+2){border-color:#d59c72}
+#balances{border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 18px;font-size:13px;color:var(--muted)}
+#balances b{display:block;font-size:18px;color:var(--ink);overflow-wrap:anywhere}
+.notes{border:none;margin:10px 0 0;border-radius:0}.notes summary{padding:5px 0;font-size:13px}
+#explain{padding-top:5px}
+.workspace{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;margin-top:16px}
+#priority,#checklist{margin:10px 0 3px}
+#priority button{width:100%;border:none;display:block;text-align:left;color:var(--teal);border-radius:0;padding:8px 4px}
+#priority button:not(:first-child){border-top:1px solid var(--line)}
+#priority button strong{font-size:14px;font-weight:600}
+#priority button span{display:block;color:var(--muted);font-size:13px}
+#priority button:after{content:'›';font-size:20px;position:absolute;right:4px;top:15px}
+#priority button{position:relative;padding-right:20px}
+#checklist label{display:flex;gap:3px;padding:8px 0}
+#checklist input{flex-shrink:0;margin-top:3px}
+#checkCount{font-weight:400}
+#checklist label:has(input:checked){color:var(--teal)}
+@media(max-width:950px){.workspace{grid-template-columns:1fr}#features,#balances{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#features b,#balances b{font-size:16px}.scenePick{margin-top:8px}#priority button span{font-size:12px}.scenePick select,#scene{padding:5px}}
+</style>
+<header><div class="wrap row"><div class="logo flex"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 8h17l-5-5M21 16H4l5 5"/></svg>贷前流水分析</div><div class="flex"><span class="safe"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.9"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 11l3 3 5-5"/></svg>本机分析 · 流水不上传</span><button id="clear" hidden>清空</button><button id="replace" class="primary" hidden>更换文件</button></div></div></header>
+<main class="wrap">
+<input id="file" type="file" accept="application/pdf,.pdf,.csv,text/csv" hidden>
+<div id="error" role="alert" hidden></div>
+<div id="start" hidden>
+<h1>客户流水分析</h1>
+<p class="sub">核对单账户流水、资金沉淀和还款线索</p>
+<label class="scenePick">核对场景 <select id="sceneDefault" aria-label="导入前选择核对场景"></select></label>
+<section id="drop">
+<svg width="54" height="54" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M11 4h17l10 10v28H11zM28 4v11h10M24 35V21m-6 6 6-6 6 6"/></svg>
+<h2 id="prompt">拖入一份 PDF 或 CSV</h2>
+<div><button class="primary" id="choose">选择流水文件</button> <button id="demo">体验模拟账单</button></div>
+<p class="small">人民币单账户 · 无密码文字版 PDF 或 CSV · 本机处理</p>
+</section>
+<section class="guide"><h2>银行与格式</h2>
+<p><b>农行专用</b>　已用一份农行《账户活期交易明细清单》实测。</p>
+<p><b>通用识别 · 试用</b>　可尝试工行、建行、中行、交行、招行、邮储、平安、中信等银行的表格型 PDF。仅测试过模拟版式，实际支持取决于表头和文字排布。</p>
+<p>每页需要日期、余额和收支金额，支持正负号、借贷标记或收支分列。扫描件、复杂折行或多币种账单请整理后导入。<button id="template" class="link">下载 CSV 模板</button></p>
+<p class="small">请覆盖模板中的示例行。日期使用 YYYY-MM-DD，时间使用 HH:MM:SS。不知道时间可留空，该笔不参与快进快出匹配。保持原始顺序和逐笔余额。</p>
+</section>
+<p class="small">仅处理已获授权的客户资料。默认隐藏对手姓名和附言，关闭页面后不保留账单。<br>选择新文件会清除上次结果。导出后请妥善保管本地文件。</p></div>
+<div id="app" hidden>
+<div class="row" id="title"><div><h1>客户收支概览</h1><p class="small" id="meta"></p></div><div class="flex"><label><input id="mask" type="checkbox" checked>脱敏显示与导出</label><button class="primary" id="report">导出脱敏报告</button><button id="export">导出全部明细 CSV</button></div></div>
+<div id="warn" hidden></div><div class="grid" id="cards"></div>
+<section class="metrics">
+<div class="row"><h2>月度收支与还款线索</h2><small id="metricsTitle"></small></div>
+<div id="features"></div>
+<div id="balances"></div>
+<details class="notes"><summary>查看统计口径</summary><p id="explain" class="small"></p></details>
+</section>
+<div class="workspace">
+<section><div class="row"><h2>优先复核</h2><small>全期 · 线索可重叠</small></div><div id="priority"></div></section>
+<section><div class="row"><h2>核对清单 <small id="checkCount" aria-live="polite"></small></h2><select id="scene" aria-label="核对场景"></select></div>
+<div id="checklist"></div>
+<p class="small">切换场景只调整清单。勾选状态随当前场景一并导出。</p>
+</section>
+</div>
+<details id="settings"><summary>调整统计规则 <small id="summary"></small></summary>
+<div id="controls">
+<form id="rules" class="flex">
+<label>补录户名 <input id="owner" type="password" autocomplete="off" placeholder="留空使用原文" maxlength="60"></label>
+<label><input id="self" type="checkbox" checked>剔除同名划转</label>
+<label><input id="allSelf" type="checkbox">含同名消费等其他交易</label>
+<label><input id="rev" type="checkbox" checked>抵消已匹配冲正</label>
+<label><input id="fast" type="checkbox" checked>剔除快进快出</label>
+<label><input id="hours" type="number" min="1" max="168" step="1" required value="24"> 小时内</label>
+<label>差额 ≤ <input id="tol" type="number" min="0" max="20" step=".01" required value="1"> %</label>
+<label><input id="merge" type="checkbox" checked>允许合并连续转账</label>
+<button class="primary">应用规则</button><button id="restoreDefaults" type="button">重置规则和手动调整</button>
+</form>
+<div class="small">
+<p>按金额正负区分入账与支出。仅当对手与完整户名一致，且摘要属于转存、转支、转账、汇入、汇出等划转类型，或附言含提现、充值、转账时，默认视为同名划转。仅凭姓名无法确认账户归属。</p>
+<p>先抵消相邻、同对手、60 秒内等额反向的冲正与原交易。再匹配先入后出，差额按入账总额计算，缺少时间或标为冲正的交易不参与。允许一侧合并同一对手的 2 至 5 笔连续同向转账类交易。优先笔数少、相对差额小、间隔短的组合，每笔只匹配一次。全为同名划转的组合直接归入同名划转。</p>
+<p>匹配后整组剔除，包括组内同名划转，剩余同名划转单独剔除。手动调整优先于自动分类，不重新配对。更改规则时保留手动调整。分组依据时间和金额推测，请核对用途。</p>
+</div><div id="manual"></div></div></details>
+<div class="split">
+<section style="min-width:0"><div class="row"><h2>月度收支</h2><div class="small"><i class="dot"></i>入账<i class="dot out"></i>支出　元</div></div><div class="scroller"><div id="chart"></div></div><div id="hint"></div></section>
+<section><div class="row"><h2>剔除明细</h2><span id="removed" class="small"></span></div><div id="breakdown"></div><p id="review" class="small"></p></section>
+</div>
+<div class="row"><span id="verify" class="badge ok"></span><small>脱敏时隐藏附言、渠道和日志号，以编号代替对手。导出的汇总报告始终脱敏。</small></div>
+<section id="analysis">
+<nav id="tabs"></nav><div id="bar" class="row"></div>
+<div id="filters" class="flex"></div><div class="scroller" id="table"></div><div class="row" id="pages"></div>
+</section>
+<footer id="footer"></footer>
+</div>
+<noscript>请在浏览器中启用 JavaScript 后打开此文件。</noscript>
+</main>
+<script>
+/*CORE*/
+</script>
+<script>
+/*DATA*/
+/*UI*/
+/*LOAD*/
+</script>
+</html>
