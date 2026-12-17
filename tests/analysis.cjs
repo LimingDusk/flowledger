@@ -12,9 +12,9 @@ const source = name => fs.readFileSync(path.join(root, 'app', name), 'utf8')
 // presentation helpers needed by reportHTML without initializing a browser.
 const formats = source('v2ui.js').split(/\r?\n/).filter(line => /^const (esc|money|signed)\s*=/.test(line))
 assert.equal(formats.length, 3, 'Check report helper bindings in v2ui.js')
-const {readBank, readCSV, compute, sum, prepare, period, indicators, balanceSummary, reportHTML} =
+const {readBank, readCSV, compute, sum, prepare, period, indicators, balanceSummary, reportHTML, cashFlow, matchesEntry} =
   new Function([...['v2core.js', 'banks.js', 'insight.js'].map(source), ...formats,
-    'return {readBank,readCSV,compute,sum,prepare,period,indicators,balanceSummary,reportHTML}'
+    'return {readBank,readCSV,compute,sum,prepare,period,indicators,balanceSummary,reportHTML,cashFlow,matchesEntry}'
   ].join('\n'))()
 const defaults = {self:true, allSelf:false, fast:true, merge:true, rev:true, hours:24, tol:1}
 const analyze = (d, opts={}, manual=new Map()) => prepare(compute(d, {...defaults,...opts}, manual), false, new Map())
@@ -172,4 +172,41 @@ test('原文和脱敏两种视图导出的汇总均隐藏身份信息、账号�
     if(masked)assert.ok(res.rs.every(r=>!r.note&&!r.log&&r.peer.startsWith('对手 ')))
   }
   assert.equal(d.rows[0].peer,'模拟买家')
+})
+
+test('概览金额与点开的逐笔流水一致，部分恢复后按最终原因剔除',()=>{
+  const d=readCSV(sample)
+  const cases=[
+    [[],[3100,10000,-6900,1000000,1000000]],
+    [[[1,true]],[3100,1010000,-1006900,1000000,0]],
+    [[[0,true],[2,false]],[1000000,10000,990000,3100,1000000]],
+    [[[0,true],[1,true]],[1003100,1010000,-6900,0,0]]
+  ]
+  for(const [overrides,expected] of cases){
+    const res=analyze(d,{},new Map(overrides))
+    const {raw,actual,removed,byReason}=cashFlow(res)
+    assert.deepEqual([actual.a,actual.b,actual.net,removed.a,removed.b],expected)
+    const rows=(mode,way)=>sum(res.rs.filter(r=>matchesEntry(r,mode,way)))
+    for(const [mode,summary] of [['已计入',actual],['已剔除',removed]]){
+      assert.deepEqual(rows(mode,''),summary)
+      assert.equal(rows(mode,'入账').net,summary.a)
+      assert.equal(-rows(mode,'支出').net||0,summary.b)
+    }
+    for(const [name,s] of byReason)assert.deepEqual(rows(name,''),s)
+    for(const key of ['a','b','n']){
+      assert.equal(removed[key]+actual[key],raw[key])
+      assert.equal(byReason.reduce((total,[,s])=>total+s[key],0),removed[key])
+    }
+  }
+})
+
+test('零金额单列，导出报告分别列出剔除收入和剔除支出',()=>{
+  const d=readCSV(sample),res=analyze(d,{},new Map([[1,true]]))
+  const months=period(d,res.kept,res.rs)
+  assert.equal(indicators(months).net,(3100-1000000)/2)
+  const html=reportHTML(d,res,months,'模拟规则')
+  for(const str of ['实际收入<strong>31.00','实际支出<strong>10,100.00','收支结余<strong>-10,069.00','剔除收入<strong>10,000.00','剔除支出<strong>0.00'])assert.ok(html.includes(str))
+  const zero={keep:false,amount:0,label:'手动剔除'}
+  assert.ok(matchesEntry(zero,'已剔除','零金额'))
+  assert.ok(!matchesEntry(zero,'已剔除','入账')&&!matchesEntry(zero,'已剔除','支出'))
 })

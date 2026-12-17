@@ -97,14 +97,13 @@ function indicators(months){
  const amounts=full.map(m=>m.a).sort((x,y)=>x-y)
  const median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null
  const cv=a?Math.sqrt(full.reduce((s,m)=>s+(m.a-a)**2,0)/n)/a:null
- return {n,active:full.filter(m=>m.inc).length,a,b:avg('b'),repay:avg('repay'),rawRepay:avg('rawRepay'),median,max,cv,range:n?full[0].name+' 至 '+full.at(-1).name:'无完整自然月'}
+ return {n,active:full.filter(m=>m.inc).length,a,b:avg('b'),net:avg('net'),repay:avg('repay'),rawRepay:avg('rawRepay'),median,max,cv,range:n?full[0].name+' 至 '+full.at(-1).name:'无完整自然月'}
 }
 function balanceSummary(months){
  const days=months.reduce((n,m)=>n+m.days,0)
  return {days,daily:months.reduce((v,m)=>v+m.days*m.daily,0)/days,low:months.reduce((v,m)=>Math.min(v,m.low),Infinity)}
 }
-function features(months){
- const q=indicators(months)
+function features(months,q=indicators(months)){
  return [
   ['月均入账',q.n?money(q.a):'—'],['月入账中位数',q.n?money(q.median):'—'],
   ['月均支出',q.n?money(q.b):'—'],['入账波动系数',q.cv==null?'—':(q.cv*100).toFixed(1)+'%'],
@@ -136,17 +135,31 @@ function priorities(res){
 const explanation='月度指标含零入账月份，除原账还款外均按筛选后流水统计。波动系数为各月入账额总体标准差除以月均入账额。未覆盖完整月份或分母为零时显示“—”。'
 const caveat='分类来自关键词或手动修正。借款、退款、存现等也可能计入入账。账面入账不能直接认定为可支配收入。疑似还款汇总信用卡、贷款和其他还款线索，需与扣款记录及还款计划核对。'
 const balanceNote='按原账每个自然日的日终余额计算，无交易日沿用上日余额，首笔前使用推算期初。'
+// Use final membership, including manual overrides, for both the UI and report.
+function cashFlow(res){
+ const reasons=['同名划转','快进快出','冲正','手动剔除']
+ const byReason=reasons.map(label=>[label,sum(res.excluded.filter(r=>r.label===label))]).filter(([,v])=>v.n)
+ return {raw:sum(res.rs),actual:sum(res.kept),removed:sum(res.excluded),byReason}
+}
+function matchesEntry(r,mode,way){
+ if(way&&(way==='入账'?r.amount<=0:way==='支出'?r.amount>=0:r.amount!==0))return false
+ if(mode==='全部')return true
+ if(mode==='已计入')return r.keep
+ if(mode==='已剔除')return !r.keep
+ if(mode==='同名待核')return r.unclear&&r.keep
+ return r.label===mode
+}
 function reportHTML(d,res,months,summary,scene='通用',checked=new Set()){
- const q=indicators(months),s=sum(res.kept),raw=sum(res.rs),bal=balanceSummary(months)
+ const q=indicators(months),bal=balanceSummary(months)
+ const {raw,actual:s,removed:ex,byReason:rr}=cashFlow(res)
  const tbl=(headers,rows)=>'<div class="scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+esc(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
  const boxes=arr=>'<div class="boxes">'+arr.map(([h,x])=>'<div>'+esc(h)+'<strong>'+esc(x)+'</strong></div>').join('')+'</div>'
- const rr=['同名划转','快进快出','冲正','手动剔除'].map(k=>[k,sum(res.excluded.filter(r=>r.label===k))]).filter(([k,v])=>v.n)
  const sig=signals(res),attention=priorities(res)
  const rows=profiles[scene].map((item,i)=>[checked.has(i)?'已勾选':'待核对',item])
  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;;style-src &#39;unsafe-inline&#39;;script-src &#39;unsafe-inline&#39;;base-uri &#39;none&#39;"><title>贷前流水汇总 · '+esc(d.to)+'</title><style>'+
- '*{box-sizing:border-box}body{margin:0 auto;padding:32px 24px;max-width:1040px;color:#171719;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}header{border-top:4px solid #007aff;padding-top:16px}h1{margin:0;font-size:26px}h2{font-size:18px;margin:24px 0 8px}p{color:#60606b;margin:8px 0 14px;font-size:13px}button{float:right;color:white;background:#0075ed;font:inherit;padding:9px 14px;border-radius:12px;cursor:pointer;border:0}.boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.boxes.four{grid-template-columns:repeat(4,minmax(0,1fr))}.boxes div{padding:12px 15px;color:#555560;background:#f2f2f7;border-radius:16px}strong{display:block;font-size:20px;color:#111113;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}.scroll{overflow:auto}th,td{padding:7px 8px;border-bottom:1px solid #e5e5ea}th{background:#f7f7fa;font-weight:500}th:first-child,td:first-child{text-align:left}tr{break-inside:avoid}h2{break-after:avoid}@media(max-width:750px){body{padding:15px}.boxes,.boxes.four{grid-template-columns:repeat(2,1fr)}strong{font-size:17px}h1{font-size:21px}button{font-size:12px;padding:7px}}@media print{@page{size:A4;margin:13mm}body{font-size:9pt;padding:0}button{display:none}.scroll{overflow:visible}td,th{padding:4px 3px}table{font-size:8pt;white-space:normal;overflow-wrap:anywhere}.new{break-before:page}strong{font-size:12pt}h2{margin-top:15px}p{font-size:9pt}}'+
+ '*{box-sizing:border-box}body{margin:0 auto;padding:32px 24px;max-width:1040px;color:#171719;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}header{border-top:4px solid #007aff;padding-top:16px}h1{margin:0;font-size:26px}h2{font-size:18px;margin:24px 0 8px}p{color:#60606b;margin:8px 0 14px;font-size:13px}button{float:right;color:white;background:#0075ed;font:inherit;padding:9px 14px;border-radius:12px;cursor:pointer;border:0}.boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.boxes.four{grid-template-columns:repeat(4,minmax(0,1fr))}.boxes div{padding:12px 15px;color:#555560;background:#f2f2f7;border-radius:16px}strong{display:block;font-size:20px;color:#111113;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}.scroll{overflow:auto}th,td{padding:7px 8px;border-bottom:1px solid #e5e5ea}th{background:#f7f7fa;font-weight:500}th:first-child,td:first-child{text-align:left}tr{break-inside:avoid}h2{break-after:avoid}.boxes{break-inside:avoid}@media(max-width:750px){body{padding:15px}.boxes,.boxes.four{grid-template-columns:repeat(2,1fr)}strong{font-size:17px}h1{font-size:21px}button{font-size:12px;padding:7px}}@media print{@page{size:A4;margin:13mm}body{font-size:9pt;padding:0}button{display:none}.scroll{overflow:visible}td,th{padding:4px 3px}table{font-size:8pt;white-space:normal;overflow-wrap:anywhere}.new{break-before:page}strong{font-size:12pt}h2{margin-top:15px}p{font-size:9pt}}'+
  '</style><header><button onclick="window.print()">打印 / 存为 PDF</button><h1>贷前流水汇总</h1><p>'+esc(d.bank)+'　'+esc(d.from)+' 至 '+esc(d.to)+'　·　人民币元　·　'+raw.n+' 笔　·　脱敏汇总</p></header>'+
- boxes([['筛选后入账',money(s.a)],['筛选后支出',money(s.b)],['筛选后净额',signed(s.net)]])+
+ '<h2>收支概览 · 按当前规则统计</h2>'+boxes([['实际收入',money(s.a)],['实际支出',money(s.b)],['收支结余',signed(s.net)],['剔除收入',money(ex.a)],['剔除支出',money(ex.b)],['已剔除笔数',ex.n+' 笔']])+
  '<h2>流水核对</h2>'+tbl(['统计范围','笔数','入账','支出','净额'],[['原始流水',raw],...rr.map(([k,v])=>['剔除 · '+k,v]),['筛选后',s]].map(([k,v])=>[k,v.n,money(v.a),money(v.b),signed(v.net)]))+
  '<p>推算期初 '+money(d.opening)+' 元，期末 '+money(d.closing)+' 元。'+(raw.n>1?'可见记录逐笔余额连续。':'仅一笔，无法交叉核对。')+' '+esc(summary)+'。缺少交易时间 '+res.rs.filter(r=>!r.time).length+' 笔，不参加快进快出匹配。'+(!d.owner||/[*＊•×]/.test(d.owner)?'户名缺失或遮挡，未自动匹配同名划转。':'')+(!d.periodKnown?'期间按首末交易推定，请核对账单覆盖范围。':'')+'</p>'+
  '<h2>完整自然月指标</h2><p>'+q.range+' · '+q.n+' 个月</p>'+boxes(features(months)).replace('class="boxes"','class="boxes four"')+'<p>'+explanation+'</p>'+

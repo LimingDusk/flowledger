@@ -17,14 +17,14 @@ function clearData(){
  toggleHeader(false)
  $('app').hidden=$('error').hidden=true
  for(const note of $('app').querySelectorAll('details'))note.open=false
- if($('help').open)$('help').close()
- if($('transaction').open)$('transaction').close()
+ for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+ for(const note of document.querySelectorAll('dialog details'))note.open=false
  $('transactionInfo').textContent=''
  window.scrollTo(0,0)
  $('start').hidden=false
  manual.clear();custom.clear();resetFilter();data=result=monthly=null;exportRows=[]
  $('scene').selectedIndex=0;$('mask').checked=true;$('owner').value=''
- for(let id of ['meta','cards','bar','chart','filters','table','breakdown','review','footer','hint','pages','manual','summary','removed','features','warn','metricsTitle','verify','priority','balances','checklist','checkCount'])$(id).textContent=''
+ for(let id of ['monthTitle','monthFields','source','comparison','averages','priorityCount','monthRange','meta','cards','bar','chart','filters','table','breakdown','review','footer','hint','pages','manual','summary','removed','features','warn','metricsTitle','verify','priority','balances','checklist','checkCount'])$(id).textContent=''
  $('file').value=''
 }
 $('clear').onclick=()=>{clearData();window.scrollTo(0,0)}
