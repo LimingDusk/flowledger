@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Drawing;
 using System.Security.Cryptography;
-using System.Text;
 using System.Windows.Forms;
 
 namespace FlowLedger {
@@ -14,43 +13,49 @@ namespace FlowLedger {
         static readonly string Home=AppDomain.CurrentDomain.BaseDirectory;
         static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FlowLedger");
         static readonly string Versions=Path.Combine(Root,"win-x64");
-        static readonly string Credentials=Path.Combine(Root,"github-read.dpapi");
+        static readonly string LegacyFile=Path.Combine(Root,"github-read.dpapi");
         static readonly string Pause=Path.Combine(Root,"paused");
         static readonly string Original=Path.Combine(Root,"use-packaged");
         static readonly string Status=Path.Combine(Root,"update-status.txt");
         static readonly string Shipped=Path.Combine(Home,"app");
+        static readonly Color Blue=Color.FromArgb(0,102,210);
+        static readonly Color Ink=Color.FromArgb(28,30,35);
+        static readonly Color Gray=Color.FromArgb(86,96,112);
+
         static void Flag(string file,bool value) {
             if(value) File.WriteAllText(file,"1");
             else if(File.Exists(file)) File.Delete(file);
         }
-        static string Access() {
-            string env=Environment.GetEnvironmentVariable("FLOWLEDGER_READ_TOKEN");
-            if(!String.IsNullOrWhiteSpace(env)) return env.Trim();
-            if(!File.Exists(Credentials))return "";
-            return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(Credentials),null,DataProtectionScope.CurrentUser));
-        }
-        static bool Configured {
-            get { return File.Exists(Credentials) || !String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FLOWLEDGER_READ_TOKEN")); }
-        }
-        static string Check() {
-            string result;
+
+        // The network and ZIP paths share a single writer and the same verified baseline.
+        static string Check(string zipPath=null) {
             try {
-                using (var guard=new Mutex(false,@"Local\FlowLedger_Updates_x64")) {
+                using(var guard=new Mutex(false,@"Local\FlowLedger_Updates_x64")) {
                     try { if(!guard.WaitOne(0))return "已有更新检查在进行，请稍后再试。"; }
-                    catch (AbandonedMutexException) { }
+                    catch(AbandonedMutexException) { }
                     try {
-                        string token=Access();
-                        if(token.Length==0) return "未配置仓库只读令牌，离线分析不受影响。";
-                        var from=Updates.Select(Shipped,Versions,false);
-                        using(var source=new Provider(token)) result=source.Check(from,Versions);
+                        string result;
+                        try {
+                            var from=Updates.Select(Shipped,Versions,false);
+                            if(zipPath==null) {
+                                using(var source=new Provider()) result=source.Check(from,Versions);
+                            } else result=Offline.Apply(from,Versions,zipPath);
+                        } catch(UnauthorizedAccessException) { result="无法访问更新文件，请检查读取及写入权限。"; }
+                          catch(InvalidDataException) { result="更新包格式或内容校验失败，已保留现有版本。"; }
+                          catch(CryptographicException) { result="无法验证更新签名，已保留现有版本。"; }
+                          catch(Exception) {
+                              result=zipPath==null
+                                ?"暂时无法更新。可继续离线使用，或选择离线 ZIP 更新。"
+                                :"导入失败，请检查完整发行包及本地空间。现有版本仍可使用。";
+                          }
+                        string message=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"　"+result;
+                        try { File.WriteAllText(Status,message); }
+                        catch(IOException) { }
+                        catch(UnauthorizedAccessException) { }
+                        return message;
                     } finally {guard.ReleaseMutex();}
                 }
-            } catch(UnauthorizedAccessException) { result="请检查令牌是否可读取 LimingDusk/flowledger 及已发布版本。"; }
-              catch(InvalidDataException) { result="内容校验失败，已保留原版本。"; }
-              catch(CryptographicException) { result="无法验证更新或读取凭据，请检查密钥和令牌。"; }
-              catch(Exception) { result="更新未完成，请检查网络与本地空间。仍可使用现有版本。"; }
-            try {File.WriteAllText(Status,DateTime.Now.ToString("yyyy-MM-dd HH:mm")+"　"+result);}catch(IOException){}
-            return result;
+            } catch(Exception) {return "未能启动更新检查，请稍后重试。离线使用不受影响。";}
         }
 
         [STAThread]
@@ -60,76 +65,154 @@ namespace FlowLedger {
             try {
                 Directory.CreateDirectory(Root);
                 if(args.Contains("--settings")) { Settings();return 0; }
-                var chosen=Updates.Select(Shipped,Versions,File.Exists(Original));
+                bool original=File.Exists(Original);
+                var chosen=Updates.Select(Shipped,Versions,original);
                 if(args.Contains("--verify"))return 0;
-                bool active=Configured && !File.Exists(Pause) && !File.Exists(Original);
-                string label=File.Exists(Original)?"使用随包版本":!Configured?"在「更新设置」启用私有仓库自动更新":active?"已启用启动时增量更新":"已暂停自动更新";
+                bool active=!original && !File.Exists(Pause);
+                string label=original?"使用随包版本":active?"已启用启动时自动更新":"已暂停自动更新";
                 var start=new ProcessStartInfo(chosen.AppPath,"--status \"FlowLedger  v"+chosen.Number+"   ·   "+label+"\"") {
                     WorkingDirectory=chosen.Dir, UseShellExecute=false
                 };
                 start.EnvironmentVariables["FLOWLEDGER_HOME"]=Home;
+                start.EnvironmentVariables["FLOWLEDGER_VERSION"]=chosen.Number.ToString();
                 start.EnvironmentVariables.Remove("FLOWLEDGER_READ_TOKEN");
-                using (var child=Process.Start(start)) {
-                    if(active) Check(); // check only after opening the desktop and never interrupt the active session
+                using(var child=Process.Start(start)) {
+                    // This launcher is separate from Desk. The desktop never waits for the network.
+                    if(active && child!=null) {
+                        try {
+                            child.WaitForInputIdle(12000);
+                            if(!child.HasExited && !File.Exists(Pause) && !File.Exists(Original)) Check();
+                        } catch(InvalidOperationException) { }
+                          catch(System.ComponentModel.Win32Exception) { }
+                    }
                 }
                 return 0;
-            } catch (Exception ex) {
+            } catch(Exception ex) {
                 if(!args.Contains("--verify"))
                     MessageBox.Show("无法验证或打开程序。请重新完整解压，或用 FlowLedger.exe --settings 切回随包版本。\n"+ex.GetType().Name,"FlowLedger");
                 return 1;
             }
         }
 
+        static string CurrentVersion() {
+            // Desk passes on the running version even when a newer version has been staged.
+            Version running;
+            if(Version.TryParse(Environment.GetEnvironmentVariable("FLOWLEDGER_VERSION"),out running))
+                return "当前版本  v"+running;
+            try {return "启动版本  v"+Updates.Select(Shipped,Versions,File.Exists(Original)).Number;}
+            catch(Exception) {return "版本待检查";}
+        }
+        static string LastResult() {
+            try {if(File.Exists(Status))return File.ReadAllText(Status);}
+            catch(IOException) { }
+            catch(UnauthorizedAccessException) { }
+            return "暂无记录。可立即检查或选择本机的完整发行包。";
+        }
+        static Label TextAt(string text,int x,int y,int w,int h,Color color) {
+            return new Label {Text=text,Bounds=new Rectangle(x,y,w,h),ForeColor=color,UseMnemonic=false,
+                TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true};
+        }
+        static Button ActionButton(string caption,int x,int y,int w,bool primary=false) {
+            var button=new Button {Text=caption,Bounds=new Rectangle(x,y,w,40),FlatStyle=FlatStyle.Flat,
+                ForeColor=primary?Color.White:Blue,BackColor=primary?Blue:Color.White,Cursor=Cursors.Hand};
+            button.FlatAppearance.BorderSize=0;
+            button.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(0,84,184):Color.FromArgb(230,240,255);
+            return button;
+        }
         static void Settings() {
-            using(var form=new Form {Text="FlowLedger · 更新设置",Font=new Font("Microsoft YaHei UI",10),
-                ClientSize=new Size(565,411),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,
-                StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(242,242,247),AutoScaleMode=AutoScaleMode.Dpi}) {
-                var info=new Label{Text="私有仓库  ·  LimingDusk/flowledger",Left=24,Top=18,AutoSize=true,Font=new Font("Microsoft YaHei UI",14,FontStyle.Bold)};
-                var help=new Label{Text="仅需此仓库的 Contents 只读细粒度令牌。凭据由 Windows 为当前用户加密保存。\n分析不需要联网。更新只访问 GitHub 发布文件，不包含客户流水。",Left=24,Top=61,Width=520,Height=54};
-                var caption=new Label{Text=Configured?"已配置。留空保留原凭据，输入新令牌可替换。":"GitHub 只读令牌（未设置）",Left=24,Top=118,AutoSize=true};
-                var secret=new TextBox{UseSystemPasswordChar=true,Left=24,Top=143,Width=511,MaxLength=512};
-                var enabled=new CheckBox{Text="每次启动时后台检查并下载变更，下次启动应用",Left=24,Top=185,AutoSize=true,Checked=!File.Exists(Pause)};
-                var original=new CheckBox{Text="回退到随包版本并暂停更新",Left=24,Top=220,AutoSize=true,Checked=File.Exists(Original)};
-                var status=new Label{Text=File.Exists(Status)?File.ReadAllText(Status):"尚未检查。首次使用可选择「保存并检查」。",Left=24,Top=262,Width=515,Height=60};
-                var save=new Button{Text="保存并检查",Top=341,Left=390,Height=42,Width=143,FlatStyle=FlatStyle.Flat,
-                    ForeColor=Color.White,BackColor=Color.FromArgb(0,113,227)};
-                var close=new Button{Text="仅保存",Top=341,Left=260,Height=42,Width=115};
-                var forget=new Button{Text="清除本机令牌",Top=341,Left=24,Height=42,Width=148};
-                Action sync=()=>{enabled.Enabled=save.Enabled=!original.Checked;};
-                original.CheckedChanged+=(s,e)=>sync();sync();
+            using(var regular=new Font("Microsoft YaHei UI",10))
+            using(var titleFont=new Font("Microsoft YaHei UI",16,FontStyle.Bold))
+            using(var form=new Form {Text="FlowLedger · 更新设置",Font=regular,ForeColor=Ink,
+                ClientSize=new Size(576,470),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,
+                StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(242,242,247),
+                AutoScaleDimensions=new SizeF(96,96),AutoScaleMode=AutoScaleMode.Dpi})
+            using(var timer=new System.Windows.Forms.Timer {Interval=1800}) {
+                var title=TextAt("软件更新",24,14,220,42,Ink);
+                title.Font=titleFont;
+                var version=TextAt(CurrentVersion(),246,18,306,32,Gray);
+                version.TextAlign=ContentAlignment.MiddleRight;
+                var card=new Panel {Bounds=new Rectangle(24,68,528,150),BackColor=Color.White};
+                var enabled=new CheckBox {Text="每次启动时自动检查并下载更新",Left=16,Top=14,
+                    AutoSize=true,Checked=!File.Exists(Pause)};
+                var detail=TextAt("只下载变更文件，下次启动时应用。离线可正常分析。",36,41,481,24,Gray);
+                var rule=new Panel {Left=16,Top=75,Width=496,Height=1,BackColor=Color.FromArgb(229,229,234)};
+                var original=new CheckBox {Text="回退到随包版本并暂停更新",Left=16,Top=86,
+                    AutoSize=true,Checked=File.Exists(Original)};
+                var note=TextAt("保存后重启生效。取消回退可恢复使用已验证的新版。",36,113,481,24,Gray);
+                card.Controls.AddRange(new Control[]{enabled,detail,original,note,rule});
+                var caption=TextAt("最近一次更新检查",24,226,520,26,Gray);
+                var status=TextAt(LastResult(),24,255,528,58,Ink);
+                status.BackColor=Color.White;
+                status.Padding=new Padding(12,3,12,3);
+                var check=ActionButton("立即检查",24,325,148);
+                var offline=ActionButton("选择离线 ZIP 更新",184,325,205);
+                var save=ActionButton("保存设置",401,325,151,true);
+                var help=TextAt("在线检查访问 GitHub，不上传流水。更新启动器请完整更换便携包。",24,373,528,32,Gray);
+                var forget=ActionButton("清除旧版凭据",24,414,152);
+                forget.Visible=File.Exists(LegacyFile);
+                forget.ForeColor=Color.FromArgb(195,42,35);
+                var feedback=TextAt("",188,416,364,36,Gray);
+                bool busy=false;
+                Action sync=()=>{
+                    enabled.Enabled=!busy&&!original.Checked;
+                    check.Enabled=offline.Enabled=!busy&&!original.Checked;
+                    original.Enabled=save.Enabled=forget.Enabled=!busy;
+                };
+                original.CheckedChanged+=(s,e)=>sync();
+                sync();
                 Func<bool> persist=()=>{
                     try {
-                        if(secret.Text.Trim().Length>0) {
-                            var data=Encoding.UTF8.GetBytes(secret.Text.Trim());
-                            File.WriteAllBytes(Credentials,ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser));
-                            Array.Clear(data,0,data.Length);
-                            secret.Clear();caption.Text="令牌已保存，留空不更改。";
-                        }
                         Flag(Pause,!enabled.Checked);
                         Flag(Original,original.Checked);
                         return true;
-                    } catch(Exception) {status.Text="保存失败，请检查当前 Windows 用户的文件访问权限。";return false;}
+                    } catch(Exception) {feedback.Text="保存失败，请检查当前用户的写入权限。";return false;}
                 };
                 forget.Click+=(s,e)=>{
+                    if(MessageBox.Show(form,"移除当前用户在旧版中保存的本机凭据？此操作不会撤销远程授权。",
+                        "清除旧版凭据",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                     try {
-                        File.Delete(Credentials);secret.Clear();
-                        caption.Text=Configured?"仍有环境变量凭据。":"GitHub 只读令牌（未设置）";
-                        status.Text="本机保存的凭据已移除。";
-                    } catch(IOException) {status.Text="无法清除保存的令牌。";}
+                        File.Delete(LegacyFile);
+                        forget.Visible=false;
+                        feedback.Text="已移除本机旧版凭据。";
+                    } catch(Exception) {feedback.Text="无法移除，请检查文件权限。";}
                 };
-                close.Click+=(s,e)=>{if(persist())form.Close();};
-                save.Click+=async (s,e)=>{
-                    if(!persist())return;
-                    save.Enabled=close.Enabled=forget.Enabled=original.Enabled=false;
-                    status.Text="正在检查更新…";
-                    string msg=await Task.Run(()=>Check());
+                save.Click+=(s,e)=>{if(persist())form.Close();};
+                string last=LastResult();
+                status.Text=last;
+                timer.Tick+=(s,e)=>{
+                    if(busy)return;
+                    var value=LastResult();
+                    if(value!=last)status.Text=last=value;
+                };
+                Func<string,Task> run=async zip=>{
+                    if(busy||!persist())return;
+                    busy=true;
+                    sync();
+                    feedback.Text="设置已保存。";
+                    status.Text=zip==null?"正在检查并下载变更…":"正在校验并导入离线包…";
+                    string msg=await Task.Run(()=>Check(zip));
                     if(form.IsDisposed)return;
-                    status.Text=msg;save.Enabled=close.Enabled=forget.Enabled=original.Enabled=true;
+                    status.Text=msg;
+                    busy=false;
+                    sync();
                 };
-                form.Controls.AddRange(new Control[]{info,help,caption,secret,enabled,original,status,save,close,forget});
+                check.Click+=async (s,e)=>await run(null);
+                offline.Click+=async (s,e)=>{
+                    using(var dialog=new OpenFileDialog {Title="选择 FlowLedger Windows x64 完整发行包",
+                        Filter="FlowLedger 发行包 (*.zip)|*.zip",CheckFileExists=true,RestoreDirectory=true})
+                        if(dialog.ShowDialog(form)==DialogResult.OK)await run(dialog.FileName);
+                };
+                form.FormClosing+=(s,e)=>{
+                    if(busy&&e.CloseReason==CloseReason.UserClosing) {
+                        e.Cancel=true;
+                        feedback.Text="请等待本次检查完成。";
+                    }
+                };
+                form.Controls.AddRange(new Control[]{title,version,card,caption,status,check,offline,save,help,forget,feedback});
+                form.AcceptButton=save;
+                timer.Start();
                 Application.Run(form);
             }
         }
     }
 }
-

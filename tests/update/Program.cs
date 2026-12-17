@@ -23,6 +23,11 @@ static class Test {
         var versions=Path.Combine(scratch,"versions");
         Directory.CreateDirectory(Path.Combine(from,"web"));
         try {
+            if(args.Length>=2) {
+                ProviderTest.Integration(args,versions);
+                return;
+            }
+            OfflineTest.Run();
             using var signer=RSA.Create(3072);
             Updates.TestKey=signer.ToXmlString(false);
             byte[] Sign(byte[] bytes)=>signer.SignData(bytes,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
@@ -43,6 +48,7 @@ static class Test {
                 using(var zip=new GZipStream(ms,CompressionMode.Compress))zip.Write(B(s));
                 return ms.ToArray();
             }
+            ProviderTest.Run(scratch,current,sig.Concat(next).ToArray(),"part-"+Updates.Hash(B("new-rule"))+".gz",Zip("new-rule"));
             Fails(()=>Updates.Stage(current,versions,next,Sign(original),_=>throw new Exception()));
             Fails(()=>Updates.Stage(current,versions,next,sig,_=>Zip("tampered")));
             Fails(()=>Updates.Stage(current,versions,original,Sign(original),_=>throw new Exception()));

@@ -103,6 +103,35 @@ namespace FlowLedger.Desktop
                         "更新设置", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             };
+            // Let the analyst finish the current file and export before restarting.
+            Version running;
+            if (options.Enabled && Version.TryParse(Environment.GetEnvironmentVariable("FLOWLEDGER_VERSION"), out running))
+            {
+                var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlowLedger");
+                var path = Path.Combine(root, "win-x64", "ready-version");
+                var updates = new Timer { Interval = 4000 };
+                var seen = DateTime.MinValue;
+                updates.Tick += (s, e) =>
+                {
+                    try
+                    {
+                        var time = File.GetLastWriteTimeUtc(path);
+                        if (time == seen || !File.Exists(path)) return;
+                        Version next;
+                        if (!File.Exists(Path.Combine(root, "use-packaged")) && Version.TryParse(File.ReadAllText(path), out next)
+                            && next > running && Directory.Exists(Path.Combine(root, "win-x64", next.ToString())))
+                        {
+                            options.Text = "v" + next + " 已就绪 · 更新设置";
+                            options.ToolTipText = "请先导出当前结果，下次打开时启用新版。";
+                        }
+                        seen = time;
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                };
+                FormClosed += (s, e) => updates.Dispose();
+                updates.Start();
+            }
             strip.Items.Add(status);
             strip.Items.Add(options);
             Controls.Add(browser);

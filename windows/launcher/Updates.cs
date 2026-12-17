@@ -80,7 +80,7 @@ namespace FlowLedger {
                 m.files.Sum(p=>(long)p.bytes) <= 128L*1024*1024);
             return m;
         }
-        static bool Matches(string file, Part p) {
+        internal static bool Matches(string file, Part p) {
             return File.Exists(file) && new FileInfo(file).Length==p.bytes && Hash(File.ReadAllBytes(file))==p.sha256;
         }
         internal static Build Load(string dir) {
@@ -101,7 +101,7 @@ namespace FlowLedger {
             }
             return best;
         }
-        static byte[] Unpack(byte[] input, Part p) {
+        internal static byte[] Unpack(byte[] input, Part p) {
             using (var stream=new GZipStream(new MemoryStream(input),CompressionMode.Decompress)) {
                 var output=new byte[p.bytes];
                 int pos=0;
@@ -141,6 +141,10 @@ namespace FlowLedger {
                 if(Directory.Exists(destination))
                     Directory.Move(destination,destination+".invalid-"+Guid.NewGuid().ToString("N"));
                 Directory.Move(staging,destination);
+                // Advisory only. Version selection always performs its own full verification.
+                try { File.WriteAllText(Path.Combine(versions,"ready-version"),m.version); }
+                catch(IOException) {}
+                catch(UnauthorizedAccessException) {}
                 return received;
             } finally {
                 if(Directory.Exists(staging)) Directory.Delete(staging,true);

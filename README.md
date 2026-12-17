@@ -4,11 +4,18 @@ FlowLedger 是一款 Windows x64 贷前流水复核工具。它在本机读取�
 
 ## 开始使用
 
-1. 从[私有仓库的发行页](https://github.com/LimingDusk/flowledger/releases)获取可信的 Windows x64 便携包。系统需为 Windows 10/11 x64，并具备 .NET Framework 4.8 和 Microsoft Edge WebView2 Evergreen 运行时。
+1. 从[公开发行页](https://github.com/LimingDusk/flowledger/releases/latest)下载名称以 `Windows-x64.zip` 结尾的完整便携包。系统需为 Windows 10/11 x64，并具备 .NET Framework 4.8 和 Microsoft Edge WebView2 Evergreen 运行时。
 2. 将整个压缩包解压到本机独立文件夹，保留目录结构。双击根目录的 `FlowLedger.exe`，不要单独运行 `app/Desk.exe`。
 3. 选择“体验模拟账单”，检查原账与筛选后还款，点开“优先复核”，再尝试导出脱敏报告。文件要求、五类场景和回退步骤见[使用说明](使用说明.txt)。
 
-离线分析无需令牌。可从状态栏的“更新设置”配置仅对 `LimingDusk/flowledger` 开放 Contents 只读权限的 GitHub 细粒度令牌。Windows 为当前用户加密保存凭据。请勿共享令牌，也不要将客户资料、导出文件或凭据提交到仓库。
+**从 v3.0.0 升级到 v3.1.0 需完整换包一次。** 新启动器支持匿名更新。请导出当前工作、关闭旧版，将新包完整解压到新目录，从该目录启动。原有暂停或回退设置可能保留，请在状态栏的“更新设置”中确认。若旧版曾保存凭据，可选择“清除旧版凭据”。该操作只移除本机副本。
+
+## 日常更新
+
+- 默认在打开桌面后后台检查并下载变更，下次启动生效。无需 GitHub 账号、授权或令牌。客户端仅获取公开发布文件，不上传客户流水。分析可离线使用。
+- 在“更新设置”中可查看当前版本及最近检查结果，手动“立即检查”，或取消启动检查并“保存设置”。暂停自动检查不会撤销已下载的版本。
+- 网络受限时，可在其他设备下载更高版本的完整 Windows x64 发行 ZIP，复制到本机，点“选择离线 ZIP 更新”。无需解压，核验成功后重启。在线和离线更新均只替换应用组件。若升级涉及启动器，请重新完整解压发行包。
+- 勾选“回退到随包版本并暂停更新”，保存并重启，即可使用当前便携包内的应用。取消回退后可恢复使用已验证的新版。
 
 ## 组成
 
@@ -20,7 +27,7 @@ FlowLedger 是一款 Windows x64 贷前流水复核工具。它在本机读取�
 | `scripts/` | 准备界面资源和桌面构建，运行 WebView2 集成检查 |
 | `tests/`、`testdata/` | 业务回归测试和模拟 PDF |
 
-启动器在桌面打开后检查更新，新版本在下次启动生效。可切回随包版本。启动器本身升级需更换完整便携包。当前可执行文件未做 Windows Authenticode 签名，请核实下载来源并保留系统安全防护。
+当前可执行文件未做 Windows Authenticode 签名。启动器内置的公钥用于核验应用清单。请核实完整便携包的下载来源，保留系统安全防护。
 
 ## 业务测试
 
@@ -37,7 +44,9 @@ node tests/analysis.cjs
 
 业务源文件独立放在 `app/`，可复用到其他平台。当前发行目标为 Windows x64。更新只涉及每版签名清单中的应用组件，固定启动器只负责校验、选版、下载与设置。更改 PDF 模板或页面脚本时，未变动的 PDF 引擎、界面和运行库均从已验证的本地版本复制。变更文件按文件整体压缩，并非文件内部的二进制差分。
 
-更新器通过 GitHub Releases API 读取最新正式版本。下载发布清单并使用内置 RSA-3072 公钥核验，再按内容 SHA-256 取回缺少的压缩组件。检查解压大小、路径、文件哈希以及版本号，全部通过才切换目录。缓存位于 `%LOCALAPPDATA%\FlowLedger\win-x64`。版本损坏时会跳过，保留原安装目录。手工回退见使用说明。只读令牌也可以通过 `FLOWLEDGER_READ_TOKEN` 环境变量提供，优先于本机设置。应用不会从代码仓库分支直接执行未发布的代码。
+启动器匿名读取 GitHub Releases 上的 `flowledger-win-x64.feed`，前 384 字节为 RSA-3072 签名，其后为 JSON 清单原文。使用内置公钥核验签名后，启动器复用本地已核验组件，按需并行下载变更文件，最多同时下载 3 个。优先使用 GitHub Releases 直链，失败时通过 GitHub Contents API 直接读取 `windows-updates` 分支里的同一批签名清单与压缩文件，绕开发行附件的重定向。网络中断后，已下载并校验的组件可在下次检查时复用。两条路径都依赖 GitHub，网络不可用时请使用离线 ZIP。
+
+更新会核对版本号、文件路径、解压大小和 SHA-256，全部通过后才将新目录纳入启动候选。缓存位于 `%LOCALAPPDATA%\FlowLedger\win-x64`。启动时跳过损坏的缓存版本，保留原安装目录。应用不会从代码仓库分支直接执行未发布的代码。
 
 ### 在 Windows 构建
 
@@ -57,12 +66,25 @@ dotnet run --project tests/update/Test.csproj -c Release
 仅由发布负责人在安全环境提供签名密钥。通过环境变量 `FLOWLEDGER_KEY_FILE` 指向仓库外的私钥文件，或使用 Actions Secret `FLOWLEDGER_SIGNING_KEY`。不要更换已分发客户端固定的公钥。部署新的信任根需要重新分发启动器。
 
 ```powershell
-$version = '3.0.1'  # 示例，必须对应一个尚未发布的更高版本
+$version = '3.1.1'  # 示例，必须对应一个尚未发布的更高版本
 node scripts/package.cjs $version
 dotnet run --project tests/update/Test.csproj -c Release -- dist/app
 python scripts/archive.py
 ```
 
-发行目录为 `artifacts/v版本号/`。每个版本使用干净的构建目录。将 ZIP、SHA256SUMS、清单、签名及其所有 part 文件作为同一正式 Release 的附件，以便支持跨版本增量更新。客户资料、真实对账单和输出报告都不得用作测试样例或发布附件。
+发行目录为 `artifacts/v版本号/`。每个版本使用干净的构建目录。将完整 ZIP、`SHA256SUMS.txt`、`flowledger-win-x64.feed`、JSON 清单、签名及全部 `part-*.gz` 文件作为同一正式 Release 的附件，以便支持跨版本增量更新。客户资料、真实对账单和输出报告都不得用作测试样例或发布附件。
 
-仓库也提供 Windows Actions 工作流，可手动输入版本号运行构建、自检和签名，将结果打包为私有 artifact。通过后由维护者核对并发布 Release。更新的下载与切换由用户端启动器完成，不依赖云端任务持续运行。
+发布正式 Release 后，在保留本地发行目录的仓库根目录执行以下命令。发布端需使用已登录的 GitHub CLI 和 Git。脚本校对 GitHub 最新发行附件的 SHA-256，再将清单与组件同步到独立的 `windows-updates` 分支。此分支只放更新所需的文件。普通用户无需运行任何命令。
+
+```powershell
+node scripts/mirror.cjs --publish
+```
+
+验证时将上一版解压后的 `app` 目录作为基线，将命令中的目录替换为实际路径。第二条命令模拟发行直链不可用。两条命令都使用内置公钥验证下载结果，临时文件在测试后清理。
+
+```powershell
+dotnet run --project tests/update/Test.csproj -c Release -- --online ../old-client/FlowLedger/app
+dotnet run --project tests/update/Test.csproj -c Release -- --online-api ../old-client/FlowLedger/app
+```
+
+仓库也提供 Windows Actions 工作流。在 `main` 上手动指定版本号，可运行构建、自检和签名并生成 `windows-release` 构建产物。通过后由维护者核对并发布 Release。公开仓库的日志和构建产物应按公开资料处理，严禁包含客户信息、凭据或私钥。更新由客户端启动器完成，无需自建更新服务器。

@@ -33,6 +33,9 @@ const files=names.sort().map(file=>{
 const raw=Buffer.from(JSON.stringify({format:1,product:'FlowLedger/windows-x64',version,files}))
 const sig=crypto.sign('sha256',raw,key)
 if(!crypto.verify('sha256',raw,crypto.createPublicKey(key),sig))throw Error('Signature failure')
+// A single anonymous request checks the latest signed release, even across skipped versions.
+if (sig.length!==384) throw Error('Expected RSA-3072 signature')
+fs.writeFileSync(path.join(assets,'flowledger-win-x64.feed'),Buffer.concat([sig,raw]))
 const index='flowledger-win-x64.json'
 for(const root of [assets,app]){
  fs.writeFileSync(path.join(root,index),raw)
