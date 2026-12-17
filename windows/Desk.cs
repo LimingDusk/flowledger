@@ -110,21 +110,27 @@ namespace FlowLedger.Desktop
                 var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlowLedger");
                 var path = Path.Combine(root, "win-x64", "ready-version");
                 var updates = new Timer { Interval = 4000 };
-                var seen = DateTime.MinValue;
+                string lastMessage = message;
                 updates.Tick += (s, e) =>
                 {
                     try
                     {
-                        var time = File.GetLastWriteTimeUtc(path);
-                        if (time == seen || !File.Exists(path)) return;
-                        Version next;
-                        if (!File.Exists(Path.Combine(root, "use-packaged")) && Version.TryParse(File.ReadAllText(path), out next)
-                            && next > running && Directory.Exists(Path.Combine(root, "win-x64", next.ToString())))
+                        bool rollback = File.Exists(Path.Combine(root, "use-packaged"));
+                        string label = rollback ? "已选择随包版本 · 重启生效" :
+                            File.Exists(Path.Combine(root, "paused")) ? "已暂停自动更新" : "已启用启动时自动更新";
+                        string text = "FlowLedger  v" + running + "   ·   " + label;
+                        if (status.Text == lastMessage && lastMessage != text)
+                            status.Text = status.ToolTipText = lastMessage = text;
+
+                        Version next = null;
+                        bool ready = !rollback && File.Exists(path) && Version.TryParse(File.ReadAllText(path), out next)
+                            && next > running && Directory.Exists(Path.Combine(root, "win-x64", next.ToString()));
+                        string button = ready ? "v" + next + " 已就绪 · 更新设置" : "更新设置";
+                        if (options.Text != button)
                         {
-                            options.Text = "v" + next + " 已就绪 · 更新设置";
-                            options.ToolTipText = "请先导出当前结果，下次打开时启用新版。";
+                            options.Text = button;
+                            options.ToolTipText = ready ? "请先导出当前结果，下次打开时启用新版。" : "更新设置";
                         }
-                        seen = time;
                     }
                     catch (IOException) { }
                     catch (UnauthorizedAccessException) { }

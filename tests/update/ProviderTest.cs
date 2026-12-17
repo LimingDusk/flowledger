@@ -10,6 +10,7 @@ using FlowLedger;
 
 internal sealed class ProviderTest : HttpMessageHandler {
     const string Site="https://github.com/LimingDusk/flowledger/releases/";
+    const string Raw="https://raw.githubusercontent.com/LimingDusk/flowledger/windows-updates/";
     const string Api="https://api.github.com/repos/LimingDusk/flowledger/contents/";
     const string Ref="?ref=windows-updates";
     const string Feed="flowledger-win-x64.feed";
@@ -48,18 +49,30 @@ internal sealed class ProviderTest : HttpMessageHandler {
         using(var provider=new Provider(existing)) provider.Check(active,dest);
         Updates.Require(existing.calls.Count==1);
 
+        var raw=new ProviderTest(url=>url switch {
+            latest=>new HttpResponseMessage(HttpStatusCode.Forbidden),
+            Raw+Feed=>Data(feed),
+            _ when url==Raw+part=>Data(zipped),
+            _=>throw new Exception("Raw mirror must not need API quota: "+url)
+        });
+        dest=Path.Combine(scratch,"raw");
+        using(var provider=new Provider(raw)) provider.Check(current,dest);
+        Updates.Require(Updates.Select(current.Dir,dest,false).Info.version=="2.0.1" && raw.calls.Count==3);
+
         var api=new ProviderTest(url=>url switch {
             latest=>throw new TaskCanceledException(),
+            Raw+Feed=>new HttpResponseMessage(HttpStatusCode.NotFound),
             Api+Feed+Ref=>Data(feed),
             _ when url==Api+part+Ref=>Data(zipped),
             _=>throw new Exception("Unexpected API request "+url)
         });
         dest=Path.Combine(scratch,"api");
         using(var provider=new Provider(api)) provider.Check(current,dest);
-        Updates.Require(Updates.Select(current.Dir,dest,false).Info.version=="2.0.1" && api.calls.Count==3);
+        Updates.Require(Updates.Select(current.Dir,dest,false).Info.version=="2.0.1" && api.calls.Count==4);
 
         var poison=new ProviderTest(url=>url switch {
             latest=>Redirect("https://example.org/not-allowed"),
+            Raw+Feed=>Redirect("https://example.org/also-forbidden"),
             Api+Feed+Ref=>Data(new byte[feed.Length]),
             _=>throw new Exception("Followed untrusted redirect")
         });
@@ -67,7 +80,7 @@ internal sealed class ProviderTest : HttpMessageHandler {
         bool failed=false;
         try {using var provider=new Provider(poison); provider.Check(current,dest);}
         catch(InvalidDataException) {failed=true;}
-        Updates.Require(failed && !Directory.Exists(dest) && poison.calls.Count==2);
+        Updates.Require(failed && !Directory.Exists(dest) && poison.calls.Count==3);
 
         dest=Path.Combine(scratch,"resumed");
         Directory.CreateDirectory(Path.Combine(dest,".cache"));
@@ -82,23 +95,27 @@ internal sealed class ProviderTest : HttpMessageHandler {
         var repair=new ProviderTest(url=>url switch {
             latest=>Data(feed),
             _ when url==download+part=>Data(new byte[8]),
+            _ when url==Raw+part=>new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
             _ when url==Api+part+Ref=>Data(zipped),
             _=>throw new Exception("Unexpected request "+url)
         });
         using(var provider=new Provider(repair)) provider.Check(current,dest);
-        Updates.Require(repair.calls.Count==3 && Updates.Select(current.Dir,dest,false).Info.version=="2.0.1");
-        Console.WriteLine("PASS: anonymous direct + API, single feed check, hostile redirect, bad signature, interrupted cache and repair.");
+        Updates.Require(repair.calls.Count==4 && Updates.Select(current.Dir,dest,false).Info.version=="2.0.1");
+        Console.WriteLine("PASS: anonymous release + raw + API, single feed check, hostile redirect, bad signature, interrupted cache and repair.");
     }
 
     sealed class MirrorOnly : DelegatingHandler {
-        internal MirrorOnly() : base(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false}) {}
+        readonly string origin;
+        internal MirrorOnly(string selected) : base(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false}) {
+            origin=selected=="--online-raw" ? Raw : Api;
+        }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token) {
-            if(req.RequestUri.Host=="github.com")throw new HttpRequestException("Simulated direct path outage");
-            Updates.Require(req.RequestUri.AbsoluteUri.StartsWith(Api) && req.Headers.Authorization==null);
+            if(!req.RequestUri.AbsoluteUri.StartsWith(origin))throw new HttpRequestException("Simulated outage");
+            Updates.Require(req.Headers.Authorization==null);
             return base.SendAsync(req,token);
         }
     }
-    static Provider Online(string mode)=>mode=="--online-api" ? new Provider(new MirrorOnly()) : new Provider();
+    static Provider Online(string mode)=>mode=="--online" ? new Provider() : new Provider(new MirrorOnly(mode));
 
     // Use the real embedded key and a previous unmodified release as the baseline.
     internal static void Integration(string[] args,string versions) {
@@ -113,7 +130,7 @@ internal sealed class ProviderTest : HttpMessageHandler {
             using var provider=new Provider(handler);
             Console.WriteLine(provider.Check(old,versions));
             Console.WriteLine("Downloaded "+handler.calls.Count+" assets from local release.");
-        } else if(args[0]=="--online" || args[0]=="--online-api") {
+        } else if(args[0]=="--online" || args[0]=="--online-api" || args[0]=="--online-raw") {
             using var provider=Online(args[0]);
             Console.WriteLine(provider.Check(old,versions));
         } else throw new ArgumentException("Unknown mode");
@@ -122,7 +139,7 @@ internal sealed class ProviderTest : HttpMessageHandler {
         var changed=now.Info.files.Where(p=>!Updates.Matches(Path.Combine(old.Dir,p.file),p)).ToArray();
         Console.WriteLine("PASS: "+old.Number+" -> "+now.Number+"; reused "+(now.Info.files.Length-changed.Length)+
             "/"+now.Info.files.Length+"; replaced "+string.Join(", ",changed.Select(p=>p.file)));
-        if(args[0]=="--online" || args[0]=="--online-api") {
+        if(args[0]=="--online" || args[0]=="--online-api" || args[0]=="--online-raw") {
             using var check=Online(args[0]);
             Console.WriteLine(check.Check(now,versions));
             Updates.Require(Updates.Select(old.Dir,versions,false).Number==now.Number);

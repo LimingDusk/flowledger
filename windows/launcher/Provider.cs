@@ -9,13 +9,15 @@ namespace FlowLedger {
     // Only use anonymous HTTPS GETs for this repository's published assets.
     internal sealed class Provider : IDisposable {
         const string Site = "https://github.com/LimingDusk/flowledger/releases/";
+        const string Raw = "https://raw.githubusercontent.com/LimingDusk/flowledger/windows-updates/";
         const string Contents = "https://api.github.com/repos/LimingDusk/flowledger/contents/";
         const string Feed = "flowledger-win-x64.feed";
         const int FeedLimit = 128*1024+384;
         const int PartLimit = 34*1024*1024;
         readonly HttpClient client;
         readonly CancellationTokenSource deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        bool preferApi;
+        enum Route { Releases, RawFile, ContentsApi }
+        Route preferred=Route.Releases;
 
         internal Provider() : this(new HttpClientHandler {
             AllowAutoRedirect=false, UseCookies=false, UseDefaultCredentials=false, MaxConnectionsPerServer=3
@@ -34,17 +36,17 @@ namespace FlowLedger {
                 uri.Host=="github-releases.githubusercontent.com";
         }
 
-        async Task<byte[]> Get(string url,int limit,bool mirror) {
+        async Task<byte[]> Get(string url,int limit,Route route) {
             var uri=new Uri(url);
             using(var timer=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token)) {
                 timer.CancelAfter(TimeSpan.FromSeconds(limit==PartLimit ? 30 : 9));
                 for(int hop=0;hop<4;hop++) {
                     using(var request=new HttpRequestMessage(HttpMethod.Get,uri)) {
-                        request.Headers.Accept.ParseAdd(mirror?"application/vnd.github.raw+json":"application/octet-stream");
+                        request.Headers.Accept.ParseAdd(route==Route.ContentsApi?"application/vnd.github.raw+json":"application/octet-stream");
                         using(var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timer.Token).ConfigureAwait(false)) {
                             if((int)response.StatusCode>=300 && (int)response.StatusCode<400) {
                                 var next=response.Headers.Location;
-                                Updates.Require(!mirror && next!=null);
+                                Updates.Require(route==Route.Releases && next!=null);
                                 uri=new Uri(uri,next);
                                 Updates.Require(Allowed(uri));
                                 continue;
@@ -73,20 +75,24 @@ namespace FlowLedger {
         // The mirror branch contains the same signed feed and content-addressed parts.
         // Its raw Contents API response does not require a redirect to release asset storage.
         byte[] Download(string tag,string name,int limit,Action<byte[]> validate) {
+            // Start parts on the route that delivered the valid feed. Keep anonymous API
+            // quota for the case where neither direct download route can be reached.
+            var routes=new[]{preferred,Route.Releases,Route.RawFile,Route.ContentsApi}.Distinct().ToArray();
             for(int attempt=0;;attempt++) {
-                bool api=attempt==0 ? preferApi : !preferApi;
+                var route=routes[attempt];
                 try {
-                    string route=tag==null?"latest/download/":"download/"+tag+"/";
-                    string url=api ? Contents+name+"?ref=windows-updates" : Site+route+name;
-                    byte[] data=Get(url,limit,api).GetAwaiter().GetResult();
+                    string release=tag==null?"latest/download/":"download/"+tag+"/";
+                    string url=route==Route.Releases ? Site+release+name :
+                        route==Route.RawFile ? Raw+name : Contents+name+"?ref=windows-updates";
+                    byte[] data=Get(url,limit,route).GetAwaiter().GetResult();
                     validate(data);
-                    if(tag==null) preferApi=api;
+                    if(tag==null) preferred=route;
                     return data;
-                } catch(Exception ex) when(attempt==0 && !deadline.IsCancellationRequested &&
+                } catch(Exception ex) when(attempt+1<routes.Length && !deadline.IsCancellationRequested &&
                          (ex is HttpRequestException || ex is IOException || ex is OperationCanceledException ||
                           ex is InvalidDataException || ex is ObjectDisposedException ||
                           ex is System.Security.Cryptography.CryptographicException)) {
-                    // One retry via the other official endpoint. Never execute unverified content.
+                    // Try the next official endpoint once. Never execute unverified content.
                 }
             }
         }

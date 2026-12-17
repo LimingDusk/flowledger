@@ -8,7 +8,7 @@ FlowLedger 是一款 Windows x64 贷前流水复核工具。它在本机读取�
 2. 将整个压缩包解压到本机独立文件夹，保留目录结构。双击根目录的 `FlowLedger.exe`，不要单独运行 `app/Desk.exe`。
 3. 选择“体验模拟账单”，检查原账与筛选后还款，点开“优先复核”，再尝试导出脱敏报告。文件要求、五类场景和回退步骤见[使用说明](使用说明.txt)。
 
-**从 v3.0.0 升级到 v3.1.0 需完整换包一次。** 新启动器支持匿名更新。请导出当前工作、关闭旧版，将新包完整解压到新目录，从该目录启动。原有暂停或回退设置可能保留，请在状态栏的“更新设置”中确认。若旧版曾保存凭据，可选择“清除旧版凭据”。该操作只移除本机副本。
+**从 v3.0.0 或 v3.1.0 升级到 v3.1.1 时，请完整换包一次。** 新启动器支持匿名更新。请导出当前工作、关闭旧版，将新包完整解压到新目录，从该目录启动。原有暂停或回退设置可能保留，请在状态栏的“更新设置”中确认。若旧版曾保存凭据，可选择“清除旧版凭据”。该操作只移除本机副本。
 
 ## 日常更新
 
@@ -44,7 +44,7 @@ node tests/analysis.cjs
 
 业务源文件独立放在 `app/`，可复用到其他平台。当前发行目标为 Windows x64。更新只涉及每版签名清单中的应用组件，固定启动器只负责校验、选版、下载与设置。更改 PDF 模板或页面脚本时，未变动的 PDF 引擎、界面和运行库均从已验证的本地版本复制。变更文件按文件整体压缩，并非文件内部的二进制差分。
 
-启动器匿名读取 GitHub Releases 上的 `flowledger-win-x64.feed`，前 384 字节为 RSA-3072 签名，其后为 JSON 清单原文。使用内置公钥核验签名后，启动器复用本地已核验组件，按需并行下载变更文件，最多同时下载 3 个。优先使用 GitHub Releases 直链，失败时通过 GitHub Contents API 直接读取 `windows-updates` 分支里的同一批签名清单与压缩文件，绕开发行附件的重定向。网络中断后，已下载并校验的组件可在下次检查时复用。两条路径都依赖 GitHub，网络不可用时请使用离线 ZIP。
+启动器匿名读取 GitHub Releases 上的 `flowledger-win-x64.feed`，前 384 字节为 RSA-3072 签名，其后为 JSON 清单原文。使用内置公钥核验签名后，启动器复用本地已核验组件，按需并行下载变更文件，最多同时下载 3 个。优先使用 GitHub Releases 直链，失败时先走 raw.githubusercontent.com 文件直链，最后尝试 GitHub Contents API。两条备用路径都直接读取 `windows-updates` 分支里的同一批签名清单与压缩文件，绕开发行附件的重定向。网络中断后，已下载并校验的组件可在下次检查时复用。所有在线路径都依赖 GitHub，网络不可用时请使用离线 ZIP。
 
 更新会核对版本号、文件路径、解压大小和 SHA-256，全部通过后才将新目录纳入启动候选。缓存位于 `%LOCALAPPDATA%\FlowLedger\win-x64`。启动时跳过损坏的缓存版本，保留原安装目录。应用不会从代码仓库分支直接执行未发布的代码。
 
@@ -66,7 +66,7 @@ dotnet run --project tests/update/Test.csproj -c Release
 仅由发布负责人在安全环境提供签名密钥。通过环境变量 `FLOWLEDGER_KEY_FILE` 指向仓库外的私钥文件，或使用 Actions Secret `FLOWLEDGER_SIGNING_KEY`。不要更换已分发客户端固定的公钥。部署新的信任根需要重新分发启动器。
 
 ```powershell
-$version = '3.1.1'  # 示例，必须对应一个尚未发布的更高版本
+$version = '3.1.2'  # 示例，必须对应一个尚未发布的更高版本
 node scripts/package.cjs $version
 dotnet run --project tests/update/Test.csproj -c Release -- dist/app
 python scripts/archive.py
@@ -80,10 +80,11 @@ python scripts/archive.py
 node scripts/mirror.cjs --publish
 ```
 
-验证时将上一版解压后的 `app` 目录作为基线，将命令中的目录替换为实际路径。第二条命令模拟发行直链不可用。两条命令都使用内置公钥验证下载结果，临时文件在测试后清理。
+验证时将上一版解压后的 `app` 目录作为基线，将命令中的目录替换为实际路径。后两条命令用于单独验证备用文件直链和 API，匿名 API 可能触发限流。所有命令都使用内置公钥验证下载结果，临时文件在测试后清理。
 
 ```powershell
 dotnet run --project tests/update/Test.csproj -c Release -- --online ../old-client/FlowLedger/app
+dotnet run --project tests/update/Test.csproj -c Release -- --online-raw ../old-client/FlowLedger/app
 dotnet run --project tests/update/Test.csproj -c Release -- --online-api ../old-client/FlowLedger/app
 ```
 
