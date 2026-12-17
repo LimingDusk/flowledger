@@ -12,6 +12,59 @@ const tabs=['月度汇总','交易对手','交易摘要','配对复核','流水�
 const keys=['self','allSelf','rev','fast','merge']
 const getOptions=()=>Object.fromEntries([...keys.map(k=>[k,$(k).checked]),['hours',+$('hours').value],['tol',+$('tol').value]])
 let data,result,monthly,options,manual=new Map(),tab=0,page=0,mode='全部',month='',query='',way='',ordering='时间倒序',groupMode='快进快出',exportRows=[],amountDirection='支出'
+// Keep the toolbar accessible without stacking five pages above the detail table.
+const panels=[...document.querySelectorAll('[data-view]')]
+const viewButtons=[...$('views').querySelectorAll('button')]
+function activate(view){
+ for(const panel of panels)panel.hidden=panel.id!==view
+ for(const b of viewButtons){
+  const active=b.dataset.viewId===view
+  b.classList.toggle('active',active)
+  b.setAttribute('aria-pressed',String(active))
+ }
+ window.scrollTo(0,0)
+}
+function choosePane(name){
+ $('settings').dataset.pane=name
+ for(const b of $('ruleTabs').children){
+  b.classList.toggle('active',b.dataset.pane===name)
+  b.setAttribute('aria-pressed',String(b.dataset.pane===name))
+ }
+}
+$('ruleTabs').onclick=e=>{
+ if(e.target.tagName==='BUTTON'){
+  choosePane(e.target.dataset.pane)
+  window.scrollTo(0,0)
+ }
+}
+function toggleHeader(show){
+ $('actions').hidden=$('viewBar').hidden=!show
+ $('clear').hidden=$('replace').hidden=!show||!!sample
+}
+$('views').onclick=e=>{
+ const id=e.target.closest('button')?.dataset.viewId
+ if(!id)return
+ if(id==='analysis'&&tab!==4){
+  tab=4;resetFilter();draw();$('table').scrollTo(0,0)
+ }
+ activate(id)
+}
+const toolbar=document.querySelector('header')
+new ResizeObserver(()=>document.documentElement.style.setProperty('--barHeight',toolbar.offsetHeight+'px')).observe(toolbar)
+for(const topic of ['banks','formats']){
+ $(topic==='banks'?'banksHelp':'formatHelp').onclick=()=>{
+  $('help').dataset.topic=topic
+  $('helpTitle').textContent=topic==='banks'?'支持的银行':'文件要求'
+  $('help').showModal()
+  $('help').scrollTop=0
+ }
+}
+$('closeHelp').onclick=()=>$('help').close()
+$('help').onclick=e=>{
+ if(e.target!==$('help'))return
+ const r=$('help').getBoundingClientRect()
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('help').close()
+}
 function loadData(d){
  data=d;data.detected=d.owner
  data.checks=new Map()
@@ -19,17 +72,17 @@ function loadData(d){
  $('sceneDefault').value='通用'
  drawSceneSegments()
  drawChecklist()
- manual.clear();custom.clear();resetFilter();tab=5;mode='全部';month=query=way='';page=0;groupMode='快进快出'
+ manual.clear();custom.clear();resetFilter();tab=4;mode='全部';month=query=way='';page=0;groupMode='快进快出'
  $('rules').reset();sync();options=getOptions();render()
  $('start').hidden=true;$('app').hidden=false;$('error').hidden=true
- $('clear').hidden=$('replace').hidden=!!sample
+ toggleHeader(true);choosePane('excluded');activate('overview');$('table').scrollTo(0,0)
 }
 function sync(){
  $('allSelf').disabled=!$('self').checked
  for(let k of ['hours','tol','merge'])$(k).disabled=!$('fast').checked
 }
 $('self').onchange=$('fast').onchange=sync
-$('rules').onsubmit=e=>{e.preventDefault();let old=options,oldOwner=data.owner;options=getOptions();data.owner=clean($('owner').value)||data.detected;page=0;try{render();$('error').hidden=true;$('settings').open=false}catch(error){options=old;data.owner=oldOwner;render();$('error').textContent=error.message;$('error').hidden=false;$('error').scrollIntoView()}}
+$('rules').onsubmit=e=>{e.preventDefault();let old=options,oldOwner=data.owner;options=getOptions();data.owner=clean($('owner').value)||data.detected;page=0;try{render();$('error').hidden=true;activate('overview')}catch(error){options=old;data.owner=oldOwner;render();$('error').textContent=error.message;$('error').hidden=false;window.scrollTo(0,0)}}
 $('restoreDefaults').onclick=()=>{$('rules').reset();sync();options=getOptions();manual.clear();custom.clear();data.owner=data.detected;resetFilter();render()}
 function groupBy(rows,key){
  const map=new Map()
@@ -57,7 +110,7 @@ function render(){
  let unsure=rs.filter(r=>r.unclear&&r.keep).length
  $('review').innerHTML=unsure?button('查看仍计入的 '+unsure+' 笔同名交易 →','status','同名待核'):'按最终分类计数，每笔仅计算一次。'
  let peak=Math.max(1,...monthly.flatMap(m=>[m.a,m.b]))
- $('chart').style.minWidth=Math.max(490,monthly.length*40)+'px'
+ $('chart').style.minWidth=Math.max(0,monthly.length*40)+'px'
  $('chart').innerHTML=monthly.map((m,i)=>'<button data-act="month" data-key="'+m.name+'" aria-label="'+m.name+'，查看明细"><span class="bars"><i style="height:'+100*m.a/peak+'%"></i><i style="height:'+100*m.b/peak+'%"></i></span><span class="tick">'+(!i||m.name.endsWith('-01')?m.name.slice(2).replace('-','/'):m.name.slice(5)+'月')+'</span></button>').join('')
  const hint=m=>{$('hint').textContent=m.name+'　入账 '+money(m.a)+'　支出 '+money(m.b)+'　净额 '+signed(m.net)}
  ;[...$('chart').children].forEach((b,i)=>b.onmouseenter=b.onfocus=()=>hint(monthly[i]))
@@ -68,7 +121,8 @@ function render(){
 const select=(id,arr,val)=>'<select id="'+id+'" aria-label="'+({mode:'计入状态',month:'交易月份',way:'收支方向',ordering:'排序',groupMode:'复核类别',sort:'汇总排序'}[id])+'">'+arr.map(k=>'<option '+(k===val?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'
 const table=(cols,body,foot='')=>'<table><thead><tr>'+cols.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+(body||'<tr><td colspan="'+cols.length+'">没有符合条件的记录</td></tr>')+'</tbody>'+foot+'</table>'
 function draw(){
- $('tabs').innerHTML=[5,0,1,2,3,4].map(i=>button(tabs[i],'tab',i,i===tab?'active':'')).join('')
+ $('tabs').innerHTML=[4,5,0,1,2,3].map(i=>button(i===4?'逐笔流水':tabs[i],'tab',i,i===tab?'active':'')).join('')
+ $('table').toggleAttribute('data-rows',tab===4)
  $('filters').innerHTML=$('pages').innerHTML=''
  if(tab===0)drawMonths()
  else if(tab<3){
@@ -120,10 +174,24 @@ function listRows(){
  const s=sum(list),limit=30,pages=Math.max(1,Math.ceil(list.length/limit))
  page=Math.min(page,pages-1)
  $('bar').innerHTML='<span class="small">当前列表 '+s.n+' 笔（含所选剔除项）　入账 '+money(s.a)+'　支出 '+money(s.b)+'　净额 '+signed(s.net)+'</span>'+button('导出当前列表','filtered','','')
- $('table').innerHTML=table(['时间 / 来源','对手信息','交易金额','用途（可改）','状态','操作','本次余额','摘要 / 渠道','附言'],list.slice(page*limit,(page+1)*limit).map(r=>'<tr><td>'+r.date+' '+r.time+'<br><small>'+(data.source==='CSV'?'CSV':'第 '+r.page+' 页')+' · 第 '+r.line+' 行</small></td><td>'+esc(r.peer||'—')+'<br><small>'+(r.self?'同名划转':r.unclear?'对手同名':'')+'</small></td>'+td(r.amount)+'<td>'+classMenu(r)+'</td><td>'+badge(r.label,r.keep)+(r.group?'<br><small>'+esc(r.group.kind)+' #'+r.group.no+'</small>':'')+'</td><td>'+button(r.keep?'剔除':'计入','toggle',r.id)+'</td><td>'+money(r.bal)+'</td><td>'+esc(r.type)+'<br><small>'+esc(r.channel)+'</small></td><td class="note left">'+esc(r.note||'—')+'</td></tr>').join(''))
+ $('table').innerHTML=table(['时间 / 详情','对手信息','交易金额','用途（可改）','状态','操作','本次余额','摘要 / 渠道','附言'],list.slice(page*limit,(page+1)*limit).map(r=>'<tr><td><button class="link timestamp" data-act="transaction" data-key="'+r.id+'" aria-label="查看 '+esc(r.date+' '+r.time)+' 交易详情">'+esc(r.date)+' <span>'+esc(r.time)+'</span></button><small>'+(data.source==='CSV'?'CSV':'第 '+r.page+' 页')+' · 第 '+r.line+' 行</small></td><td>'+esc(r.peer||'—')+'<br><small>'+(r.self?'同名划转':r.unclear?'对手同名':'')+'</small></td>'+td(r.amount)+'<td>'+classMenu(r)+'</td><td>'+badge(r.label,r.keep)+(r.group?'<br><small>'+esc(r.group.kind)+' #'+r.group.no+'</small>':'')+'</td><td>'+button(r.keep?'剔除':'计入','toggle',r.id)+'</td><td>'+money(r.bal)+'</td><td>'+esc(r.type)+'<br><small>'+esc(r.channel)+'</small></td><td class="note left">'+esc(r.note||'—')+'</td></tr>').join(''))
  $('pages').innerHTML='<span class="small">第 '+(page+1)+' / '+pages+' 页</span><div class="flex">'+(page?button('上一页','prev'):'')+(page<pages-1?button('下一页','next'):'')+'</div>'
  exportRows=detailsCSV(list)
 }
+// The narrow table keeps its primary actions in view. A row opens the remaining fields.
+function showTransaction(row){
+ const fields=[
+  ['交易时间',row.date+' '+row.time],['对手信息',row.peer],['交易金额',signed(row.amount)],
+  ['本次余额',money(row.bal)],['用途',row.cat],['计入状态',row.label],['摘要',row.type],
+  ['渠道',row.channel],['附言',row.note],['日志号',row.log],
+  ['来源',(data.source==='CSV'?'CSV':'第 '+row.page+' 页')+' · 第 '+row.line+' 行']
+ ]
+ $('transactionInfo').innerHTML=fields.map(([key,val])=>'<dt>'+key+'</dt><dd>'+esc(val||'—')+'</dd>').join('')
+ $('transaction').showModal()
+ $('transaction').scrollTop=0
+}
+$('closeTransaction').onclick=()=>$('transaction').close()
+$('transaction').onclose=()=>{$('transactionInfo').textContent=''}
 function detailsCSV(rows){
  return [['日期','时间','分类','初始分类','摘要','金额（元）','余额（元）','对手信息','渠道','附言','日志号','原页','页内行','是否计入','最终分类','自动分类','同名划转命中','配对编号','当前规则'],...rows.map(r=>[r.date,r.time,r.cat,r.initial,r.type,r.amount/100,r.bal/100,r.peer,r.channel,r.note,r.log,r.page,r.line,r.keep?'是':'否',r.label,r.reason,r.self?'是':'否',r.group?.no||'',$('summary').textContent])]
 }
@@ -136,16 +204,22 @@ $('export').onclick=()=>download('全量流水及剔除原因',detailsCSV(result
 function resetFilter(){page=0;mode='全部';month=way=query='';ordering='时间倒序';exact=null}
 function override(r,keep){if(r.auto===keep)manual.delete(r.id);else manual.set(r.id,keep)}
 $('app').onclick=e=>{
+ const jump=e.target.closest('[data-jump]')
+ if(jump){
+  if(jump.dataset.jump==='settings')choosePane('excluded')
+  return activate(jump.dataset.jump)
+ }
  let el=e.target.closest('[data-act]');if(!el)return
- let {act,key}=el.dataset,scroll=true
+ let {act,key}=el.dataset
  if(act==='summary'||act==='filtered')return download(tabs[tab],exportRows)
+ if(act==='transaction')return showTransaction(result.rs[+key])
  if(act==='toggle'){let r=result.rs[+key];override(r,!r.keep);render();return}
  if(act==='group'){
   let g=result.groups[+key-1],keep=!g.members.some(r=>r.keep)
   g.members.forEach(r=>override(r,keep));render();return
  }
  if(act==='undo'){manual.clear();render();return}
- if(act==='tab'){tab=+key;resetFilter();scroll=false}
+ if(act==='tab'){tab=+key;resetFilter()}
  else if(act==='review'){groupMode=key;tab=3}
  else if(act==='prev')page--
  else if(act==='next')page++
@@ -159,7 +233,7 @@ $('app').onclick=e=>{
   if(act==='groupdetail')exact={key:'group',value:'#'+key}
   tab=4
  }
- draw();if(scroll)$('analysis').scrollIntoView()
+ draw();activate('analysis');$('table').scrollTo(0,0)
 }
 const custom=new Map()
 function drawSignals(){

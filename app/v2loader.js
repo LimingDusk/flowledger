@@ -14,10 +14,16 @@ async function pdfLib(){
  }catch{throw Error('无法启动 PDF 解析器，请检查组件或更新 WebView2。')}
 }
 function clearData(){
- $('app').hidden=$('replace').hidden=$('clear').hidden=$('error').hidden=true
+ toggleHeader(false)
+ $('app').hidden=$('error').hidden=true
+ for(const note of $('app').querySelectorAll('details'))note.open=false
+ if($('help').open)$('help').close()
+ if($('transaction').open)$('transaction').close()
+ $('transactionInfo').textContent=''
+ window.scrollTo(0,0)
  $('start').hidden=false
  manual.clear();custom.clear();resetFilter();data=result=monthly=null;exportRows=[]
- $('scene').selectedIndex=0;$('mask').checked=true;$('owner').value='';$('settings').open=false
+ $('scene').selectedIndex=0;$('mask').checked=true;$('owner').value=''
  for(let id of ['meta','cards','bar','chart','filters','table','breakdown','review','footer','hint','pages','manual','summary','removed','features','warn','metricsTitle','verify','priority','balances','checklist','checkCount'])$(id).textContent=''
  $('file').value=''
 }

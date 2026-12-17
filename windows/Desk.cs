@@ -68,10 +68,8 @@ namespace FlowLedger.Desktop
             Text = smoke ? "FlowLedger · 模拟账单自检" : "FlowLedger · 贷前流水复核";
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode = AutoScaleMode.Dpi;
-            StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(800, 540);
-            var area = Screen.PrimaryScreen.WorkingArea;
-            Size = new Size(Math.Min(1360, area.Width), Math.Min(940, area.Height));
+            StartPosition = FormStartPosition.Manual;
+            Location = Screen.FromPoint(Cursor.Position).WorkingArea.Location;
             status.Text = message;
             status.ToolTipText = message;
             status.ForeColor = Color.FromArgb(86, 96, 112);
@@ -145,6 +143,29 @@ namespace FlowLedger.Desktop
             Shown += Initialize;
             watchdog.Tick += (s, e) => Fail("桌面界面自检超时。");
             FormClosed += (s, e) => { finishing = true; watchdog.Dispose(); };
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // WinForms window bounds are device pixels. Size the window after the initial
+            // DPI pass, leaving WebView2 and the text at the user's preferred scale.
+            var area = Screen.FromControl(this).WorkingArea;
+            float scale;
+            using (var g = CreateGraphics()) scale = g.DpiX / 96f;
+            int width = Math.Min(area.Width, (int)Math.Round(1360 * scale));
+            int height = Math.Min(area.Height, (int)Math.Round(940 * scale));
+            MinimumSize = new Size(Math.Min(800, width), Math.Min(540, height));
+            bool maximize = width == area.Width && height == area.Height;
+            if (maximize)
+            {
+                // Keep a smaller restore rectangle for the title bar's Restore button.
+                width = Math.Max(MinimumSize.Width, width * 9 / 10);
+                height = Math.Max(MinimumSize.Height, height * 9 / 10);
+            }
+            Bounds = new Rectangle(area.Left + (area.Width - width) / 2,
+                area.Top + (area.Height - height) / 2, width, height);
+            if (maximize) WindowState = FormWindowState.Maximized;
         }
 
         sealed class StatusRenderer : ToolStripProfessionalRenderer
@@ -330,6 +351,14 @@ namespace FlowLedger.Desktop
             string ready = await core.ExecuteScriptAsync("(()=>{" + visible +
                 "return visible('#start')&&visible('#demo')})()");
             if (ready != "true") throw new InvalidOperationException("Start screen or demo button missing.");
+            string fits = await core.ExecuteScriptAsync(@"(()=> {
+                if (innerHeight < 350 || innerWidth < 520) return true;
+                return ['#choose','#demo','#template','#formatHelp','#banksHelp'].every(s=>{
+                    const r = document.querySelector(s).getBoundingClientRect();
+                    return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+                });
+            })()");
+            if (fits != "true") throw new InvalidOperationException("Import actions do not fit the first screen.");
             await CaptureSmokePage(core, "start.png");
             if (finishing) return;
             await core.ExecuteScriptAsync("document.querySelector('#demo').click()");
@@ -348,6 +377,14 @@ namespace FlowLedger.Desktop
                 {
                     await CaptureSmokePage(core, "result.png");
                     if (finishing) return;
+                    string moved = await core.ExecuteScriptAsync("(()=>{" + visible +
+                        @"for(const b of document.querySelectorAll('#views button')) {
+                            b.click();
+                            if (!visible('#'+b.dataset.viewId) || scrollY !== 0) return false;
+                        }
+                        return visible('#table') && document.querySelectorAll('#table tbody tr').length===6;
+                        })()");
+                    if (moved != "true") throw new InvalidOperationException("Navigation or detail table failed.");
                     string cleared = await core.ExecuteScriptAsync("(()=>{" + visible +
                         @"document.querySelector('#clear').click();
                         return visible('#start')&&!visible('#app')&&document.querySelector('#cards').textContent===''})()");

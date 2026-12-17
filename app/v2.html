@@ -20,7 +20,7 @@ small,.small,footer{font-size:13px;color:var(--muted)}
 .wrap{max-width:1280px;padding:0 clamp(18px,4.5vw,56px);margin:auto}
 .flex,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row{justify-content:space-between}
 header{background:rgba(250,250,252,.94);border-bottom:1px solid #dedee5}
-header .wrap{min-height:62px;padding-top:12px;padding-bottom:12px}
+header .toolbar{min-height:62px;padding-top:12px;padding-bottom:12px}
 .logo{font-size:18px;font-weight:650;letter-spacing:-.2px;gap:10px}
 .logo svg{color:white;background:linear-gradient(155deg,#42b9ff,#007aff 66%,#0062e7);border-radius:10px;box-shadow:inset 0 1px 1px #fff4,0 1px 3px #147ce92b;padding:6px}
 .logo span{color:#73737d;font-weight:450;font-size:14px;border-left:1px solid #d1d1d6;padding-left:10px}
@@ -47,9 +47,9 @@ section{padding:20px var(--pad)}
 .glyph{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#007aff;color:#fff}
 .glyph svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85}
 .glyph.green{background:#28b968}.glyph.orange{background:#ff9422}.glyph.purple{background:#6864e9}.glyph.gray{background:#8b8c99}
-#start{max-width:865px;margin:clamp(24px,4.5vh,50px) auto 28px}
-#start h1{font-size:35px;letter-spacing:-1px}
-.sub{color:var(--muted);font-size:15px;margin:6px 0 21px}
+#start{max-width:820px;margin:clamp(16px,6vh,70px) auto 0;padding-bottom:14px}
+#start h1{font-size:32px;letter-spacing:-.8px}
+.sub{color:var(--muted);font-size:15px;margin:5px 0 20px}
 .segment,nav{background:#e4e4eb;border-radius:13px;display:grid;padding:4px;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
 .segment button,nav button{color:#4c4c56;font-weight:500;background:none;border-radius:10px;padding:8px 2px;position:relative}
 .segment button:not(:first-child):before,nav button:not(:first-child):before{content:'';position:absolute;top:27%;height:46%;left:-2px;width:1px;background:#cacbd2}
@@ -57,16 +57,28 @@ section{padding:20px var(--pad)}
 .segment button:not(.active):hover,nav button:not(.active):hover{background:#ffffff5c}
 .segment .active,nav .active{box-shadow:0 1px 2px #0001,0 2px 5px #0000000c;background:white;color:#151518;font-weight:600}
 .scenePick{display:none}
-#drop{display:flex;flex-direction:column;align-items:center;text-align:center;margin:16px auto 22px;padding:clamp(20px,3.3vh,42px) 24px;transition:background .15s,box-shadow .15s}
+#drop{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;margin:16px auto;padding:clamp(26px,5vh,56px) 22px;background:linear-gradient(170deg,#fafdff,#fff 70%);border:1px solid #fff;transition:background .15s,box-shadow .15s}
 #drop.over{box-shadow:0 0 0 2px #007aff;background:#f5faff}
-#drop .art{width:150px;height:103px;margin-bottom:12px}
-#prompt{font-size:22px;font-weight:650;letter-spacing:-.4px}
+#drop .art{width:150px;height:103px}
+#prompt{justify-content:center;font-size:22px;font-weight:650;letter-spacing:-.4px}
 #drop .small{font-size:14px;margin:5px 0 21px;color:var(--muted)}
 #drop .flex{justify-content:center}#drop button{padding:11px 23px;font-size:15px;border-radius:13px}
 #drop button svg,#report svg{width:18px;height:18px;vertical-align:-4px;margin-right:7px}
 #choose{box-shadow:0 3px 7px #007aff20}
-.groupTitle{font-size:13px;font-weight:500;color:var(--muted);margin:0 0 7px 17px}
-.guide{padding:0 20px;margin-bottom:14px}
+.resources,.shortcuts{display:grid;grid-template-columns:repeat(3,1fr);padding:0;overflow:hidden}
+.resources button,.shortcuts button{background:none;color:var(--ink);font-weight:500;position:relative;display:flex;justify-content:center;align-items:center;gap:10px;min-height:64px;border-radius:0}
+.resources button+button:before,.shortcuts button+button:before{content:'';position:absolute;left:0;top:25%;height:50%;width:1px;background:var(--line)}
+.resources button:after,.shortcuts button:after{content:'';width:6px;height:6px;transform:rotate(45deg);border:solid #a4a4b0;border-width:1.6px 1.6px 0 0}
+.resources button:hover,.shortcuts button:hover{background:#f7faff;color:var(--blue)}
+.resources button:focus-visible,.shortcuts button:focus-visible{outline-offset:-4px}
+#template:after{content:none}
+.privacy{text-align:center;line-height:1.6;margin:16px auto 0}
+dialog{border:none;color:var(--ink);border-radius:20px;width:min(540px,94vw);max-height:92vh;padding:0 22px 8px;box-shadow:0 12px 68px #09163126}
+dialog::backdrop{background:#15243d4a;backdrop-filter:blur(4px)}
+dialog>.row{position:sticky;top:0;background:white;padding:14px 0 6px;z-index:1}
+#closeHelp,#closeTransaction{border-radius:50%;font-size:22px;padding:0;line-height:29px;width:30px;height:30px;background:var(--tint);color:var(--muted)}
+.guide{padding:0;box-shadow:none}
+#help[data-topic="banks"] .formats,#help[data-topic="formats"] .banks{display:none}
 .guide .item{display:flex;align-items:center;gap:14px}
 .guide .glyph{width:33px;height:33px;border-radius:9px}
 .guide .item>div{flex:1;padding:14px 0}
@@ -74,16 +86,24 @@ section{padding:20px var(--pad)}
 .guide strong{font-size:15px;font-weight:600}
 .guide p{font-size:13px;color:var(--muted);margin-top:3px}
 .guide .badge{font-size:11px;margin-left:6px;vertical-align:1px;padding:1px 7px;color:var(--blue);background:var(--soft)}
-.guide details{box-shadow:none;border-radius:0;margin:0}
-.guide summary{padding:1px 0 0;font-size:13px;font-weight:500}
-.privacy{margin:10px 16px 0;line-height:1.7}
 #error,#warn{padding:12px 17px;border-radius:14px;margin:15px auto;color:#8f4d0d;background:#fff4df;overflow-wrap:anywhere}
 #error{background:#ffebe8;color:#9d2b1e;white-space:pre-wrap}
-#title{margin:27px 0 20px}#meta{margin-top:6px}
-#title .flex{gap:10px}#title label{margin-right:6px}
-#export{background:white;color:var(--blue)}#export:hover{background:#e7f1ff}
-.grid,.split,.workspace{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);margin:var(--gap) 0}
-.workspace{grid-template-columns:1.04fr 1fr}.split{grid-template-columns:1.6fr 1fr}
+header{position:sticky;top:0;z-index:5;backdrop-filter:blur(18px)}
+#actions{gap:10px}#actions label{margin-right:6px}
+header:has(#actions:not([hidden])) .safe{display:none}
+#viewBar{padding-top:0;padding-bottom:10px;min-height:0}
+#views{margin:0;grid-template-columns:repeat(5,minmax(0,1fr));background:#e9e9ef}
+#app{padding:var(--gap) 0}
+#meta{margin-top:4px}
+#title{gap:6px}
+#overview .balanceCard{padding-bottom:15px}
+.shortcuts{background:white;border-radius:18px;box-shadow:var(--shadow);margin-top:var(--gap)}
+.shortcuts button{color:var(--blue);min-height:54px}
+#monthlyView,#settings{display:grid;gap:var(--gap)}
+#settings{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}
+#summary{margin:9px 0 12px}
+.grid,.workspace{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);margin:var(--gap) 0}
+.workspace{grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);margin:0}
 .grid h3{font-size:14px;color:#474751}.grid h3 .glyph{border-radius:50%}
 .grid h3 small{margin-left:auto}
 .grid section{padding:18px var(--pad)}
@@ -91,7 +111,7 @@ section{padding:20px var(--pad)}
 .plus{color:var(--green)}.minus{color:var(--orange)}
 #features,#balances{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px 20px;color:var(--muted);font-size:13px}
 #features{margin:20px 0 16px}
-#balances{padding-top:16px;border-top:1px solid var(--line)}
+#balances{padding:15px 0 13px;border-bottom:1px solid var(--line)}
 #features b,#balances b{display:block;font-size:clamp(18px,1.9vw,22px);letter-spacing:-.35px;line-height:1.4;color:var(--ink);font-weight:600;margin-top:3px;overflow-wrap:anywhere}
 #balances b{font-size:18px}
 #features>div:nth-child(7) b{color:#ad541f}
@@ -101,11 +121,10 @@ summary::-webkit-details-marker{display:none}
 summary:after{content:'';width:7px;height:7px;display:inline-block;border:2px solid currentColor;border-left:none;border-bottom:none;transform:rotate(45deg);margin:0 0 2px 7px}
 details[open]>summary:after{transform:rotate(135deg);margin-bottom:4px}
 summary small{margin-left:15px;font-weight:400}
-#settings summary:after{float:right;color:#95959f;margin-top:6px}
 .notes{box-shadow:none;margin:10px 0 0;border-radius:0}
 .notes summary{padding:5px 0 0;font-size:13px}
 #explain{padding-top:5px;line-height:1.8}
-#controls{padding:0 var(--pad) 18px}#controls p{margin-top:10px;max-width:110ch}
+#controls p{margin-top:10px;max-width:110ch}
 #rules{gap:14px 24px;border-top:1px solid var(--line);padding:16px 0 7px}
 #owner{width:155px}#manual{margin-top:8px}
 #priority,#checklist{margin:10px 0 3px}
@@ -132,10 +151,11 @@ summary small{margin-left:15px;font-weight:400}
 #hint{font-size:13px;color:var(--muted);min-height:21px}
 #breakdown .row{padding:9px 0;border-bottom:1px solid var(--line)}
 #breakdown .row:last-child{border:0}
-#analysis{padding:0;overflow:hidden;margin:var(--gap) auto;scroll-margin-top:12px}
+#analysis{padding:0;overflow:hidden;display:flex;flex-direction:column;height:calc(100dvh - var(--barHeight,116px) - var(--gap)*2);min-height:295px}
+#analysis>:not(#table){flex-shrink:0}
 nav{margin:17px var(--pad) 0;grid-template-columns:repeat(6,minmax(0,1fr));background:#ececf1}
 #bar{padding:14px var(--pad)}
-#table{max-height:max(380px,66vh)}
+#table{flex:1 1 auto;min-height:120px}
 table{border-collapse:separate;border-spacing:0;width:100%;text-align:right;white-space:nowrap;font-size:14px}
 td,th{border-bottom:1px solid #ededf1;padding:11px 15px}
 th{position:sticky;top:0;background:#f9f9fb;z-index:1;font-weight:550;color:var(--muted);font-size:13px}
@@ -148,33 +168,257 @@ tbody tr:hover{background:#f2f7ff}tfoot{font-weight:650;background:#f4f8ff}
 #filters{padding:0 var(--pad) 14px;gap:8px}
 .badge{font-size:12px;padding:4px 10px;border-radius:30px;background:#ededf2;color:#5b5d69;display:inline-block}.ok{background:#e3f6eb;color:#127147}
 .note{white-space:normal;overflow-wrap:anywhere;min-width:155px;max-width:250px;font-size:12px;color:var(--muted)}
-#footer{margin:20px 0 42px}#footer p{margin:5px 0}
-@media(max-width:1020px){
- :root{--pad:17px;--gap:14px}.wrap{padding:0 22px}h1{font-size:28px}.split{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
- .grid h3{font-size:13px;gap:6px}.grid h3 .glyph{width:23px;height:23px}#features,#balances{column-gap:11px}.big{font-size:clamp(19px,2.62vw,27px)}
- td,th{padding:10px 12px}#checkCount{font-size:12px}
+#footer{margin-top:10px}#footer p{margin:5px 0}
+@media(max-width:1020px),(max-height:710px){
+ :root{--pad:17px;--gap:14px}.wrap{padding:0 22px}h1{font-size:26px}
+ header .toolbar{min-height:52px;padding-top:8px;padding-bottom:8px}
+ .logo svg{width:30px;height:30px}.logo span{display:none}
+ .grid h3{font-size:13px;gap:6px}.grid h3 .glyph{width:23px;height:23px}#features,#balances{column-gap:11px}
+ .big{font-size:clamp(19px,2.62vw,27px)}
+ td,th{padding:9px 10px}#checkCount{font-size:12px}
+ #start{margin-top:clamp(16px,4vh,34px)}#start h1{font-size:28px}
+ #drop{padding:clamp(18px,4vh,36px) 16px;gap:8px}
+ #drop .art{width:125px;height:86px}
+ #drop button{font-size:14px;padding:10px 17px}
+ #actions label span{display:none}
+ #actions{gap:7px}#actions button{font-size:13px;padding:8px 10px}
+ #settings{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+ #rules{gap:12px 16px}
 }
-@media(max-width:850px){.split,.workspace{grid-template-columns:1fr}#title .flex{width:100%}#title{gap:15px}}
-@media(max-width:680px){
- .wrap{padding:0 15px}.grid{grid-template-columns:1fr}.grid section{padding:15px var(--pad)}.big{font-size:25px;margin:6px 0}.logo span,.safe,.segment{display:none}
- #start{margin-top:22px}#start h1{font-size:28px}.scenePick{display:flex;align-items:center;gap:14px}#sceneDefault{background:white}
- #features,#balances{grid-template-columns:repeat(2,minmax(0,1fr))}#drop{padding:21px 12px}#drop button{font-size:14px;padding:10px 15px}
- #title label{width:100%}#title button,header button{font-size:13px;padding:8px 9px}
- nav{grid-template-columns:repeat(3,1fr)}.guide{padding:0 14px}.guide .item{gap:10px}
- summary small{display:block;margin:4px 0 0}#settings summary:after{float:none}
+@media(max-width:810px),(max-height:590px){
+ :root{--pad:14px;--gap:11px}
+ .wrap{padding:0 16px}
+ .logo{font-size:16px;gap:7px}
+ header .toolbar{min-height:46px;gap:6px;padding-top:7px;padding-bottom:7px}
+ .logo svg{width:27px;height:27px;border-radius:8px;padding:5px}
+ #viewBar{padding-bottom:7px}nav{padding:3px;border-radius:10px}
+ nav button{padding:5px 1px;font-size:13px;border-radius:8px}
+ .intro{display:flex;align-items:center;justify-content:space-between;gap:6px}
+ #start h1{font-size:25px}
+ .sub,.segment{display:none}
+ .scenePick{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+ #sceneDefault{background:white;box-shadow:var(--shadow);padding:7px 9px;font-size:14px}
+ .resources button{min-height:55px;padding:7px 4px;gap:8px}
+ .privacy{font-size:12px;margin:13px auto 0}
+ #actions button{font-size:13px;padding:6px 8px}#actions{font-size:13px;gap:5px}
+ #actions #report svg,#replace span{display:none}
+ #actions label{margin:0 5px 0 0}
+ #title h1{font-size:21px}#meta{margin:1px 0}
+ #warn{padding:8px 10px;margin:10px 0;font-size:13px}
+ section,.grid section{padding:13px var(--pad);border-radius:16px}
+ h2{font-size:16px;gap:6px}.glyph{width:24px;height:24px}
+ .big{font-size:clamp(18px,3.25vw,24px);margin:8px 0 4px}
+ #features b,#balances b{font-size:16px}
+ #features,#balances{gap:10px}
+ #features{margin:11px 0 6px}
+ #balances{padding:12px 0}
+ #metricsTitle,#checklist,#priority button{font-size:13px}
+ #rules{gap:9px 12px;font-size:13px}
+ #priority button,#checklist label{padding-top:7px;padding-bottom:7px}
+ #chart{height:157px;margin-top:4px}.bars{height:123px}
+ #tabs{margin:10px var(--pad) 0}
+ #bar,#pages{padding:7px var(--pad);gap:5px}
+ #bar button,#pages button,#bar select,#filters>*{font-size:13px;padding:5px 7px}
+ #bar .flex,#filters{gap:6px}
+ #filters{padding-bottom:7px}
+ #filters input{min-width:90px;width:145px;flex:1}
+ #table{font-size:13px}
+ #table td,#table th{padding:7px 9px}
+ #analysis{min-height:270px}
 }
-@media(max-height:640px){#start{margin-top:16px}#start h1{font-size:28px}.sub{margin:3px 0 13px}#drop{padding:15px 12px;margin:12px auto 17px}#drop .art{width:114px;height:76px;margin-bottom:7px}#drop .small{margin:3px 0 11px}}
+#ruleTabs{display:none;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;background:#e4e4eb}
+@media(max-width:760px),(max-height:560px) and (max-width:1050px){
+ #settings{grid-template-columns:1fr}
+ #ruleTabs{display:grid}
+ #settings[data-pane="excluded"] .ruleCard,#settings[data-pane="rules"] .exclusions{display:none}
+ #breakdown .row{padding:5px 0}
+ #ruleTabs button{font-size:13px;padding:4px}
+}
+#transactionInfo{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:9px 0 15px}
+#transactionInfo dt{color:var(--muted)}
+#transactionInfo dd{margin:0;text-align:right;overflow-wrap:anywhere}
+#table .timestamp{display:block;padding:0;text-align:left;font-variant-numeric:tabular-nums}
+@media(max-width:980px){
+ #table[data-rows] :is(td,th):nth-child(n+7){display:none}
+ #table[data-rows] :is(td,th){padding:6px 8px}
+ #table .timestamp{white-space:normal}
+ #table .timestamp span{display:block}
+ #table[data-rows] td:first-child small{display:none}
+}
+@media(max-height:675px),(max-width:830px){.shortcuts{display:none}}
+@media(min-width:811px) and (max-height:650px){
+ #start{margin-top:20px}
+ #drop{padding:18px}
+}
+@media(min-width:1021px) and (min-height:711px) and (max-height:765px){
+ #start{margin-top:4vh}
+ #drop{padding:28px}
+ #app{padding:12px 0}
+}
+
+@media(max-width:675px){
+ #actions:not([hidden]){flex:1;justify-content:space-between}
+ .toolbar:has(#actions:not([hidden])) .logo{display:none}
+ .grid h3 .glyph{display:none}
+ #meta{font-size:12px}
+}
+@media(max-height:620px) and (min-width:510px){
+ #start{max-width:778px;margin-top:clamp(12px,4.6vh,28px);padding-bottom:10px}
+ #drop{flex-direction:row;text-align:left;gap:clamp(14px,5vw,48px);margin:clamp(10px,3.8vh,18px) auto;padding:clamp(18px,7vh,42px) 12px}
+  #drop .art{width:clamp(110px,21vw,150px);height:auto;flex:none}
+ #prompt,#drop .flex{justify-content:flex-start}
+ #prompt{font-size:21px}
+ #drop .small{margin:5px 0 16px;font-size:13px}
+ #drop .flex{gap:10px}
+ #drop button{padding:9px 15px}
+}
+@media(max-height:560px){
+ :root{--pad:13px;--gap:9px}
+ #title h1{display:none}
+ #title #meta{margin:0}
+ .grid section,section,#overview .balanceCard{padding:11px var(--pad)}
+ #warn{margin:8px 0;padding:5px 10px}
+ .big{margin:4px 0 2px}
+ #balances{padding:7px 0}
+ .notes{margin:3px 0 0}
+ #features{gap:5px 9px;margin:7px 0 0}
+ #features>div,#balances>div,#metricsTitle{font-size:12px}
+ #features b,#balances b{margin-top:0;font-size:15px}
+ #chart{height:clamp(76px,calc(100vh - 338px),157px);margin:3px 0 0}
+ .bars{height:calc(100% - 24px);background-size:auto 100%}
+ .tick{padding:3px 0}
+ #hint,#bar .small{font-size:12px;min-height:0}
+ #checklist{margin-top:5px}
+ #settings #rules{padding-top:9px}
+ #settings #summary{margin:6px 0}
+}
+@media(max-height:440px){
+ header .toolbar{min-height:42px;padding-top:5px;padding-bottom:5px}
+ #viewBar{padding-bottom:5px}
+ .grid section,section,#overview .balanceCard{padding:9px var(--pad)}
+ #overview .grid small,.badge{font-size:12px}
+ #overview .grid h3{font-size:13px}
+ #overview .balanceCard>.row,.metrics .glyph{display:none}
+ #balances{padding:0 0 7px}
+ #features{margin-top:5px}
+ #monthlyView h2{font-size:14px}
+ #monthlyView .row{gap:2px}
+ #monthlyView .notes:not([open]){margin:0}
+ #monthlyView .notes summary{padding:2px 0 0;font-size:12px}
+ #features>div{line-height:1.3}
+ #monthlyView #chart{height:clamp(54px,calc(100vh - 328px),110px)}
+ #hint{line-height:1.3}
+ #analysis{min-height:226px}
+ #table{min-height:72px}
+ #pages,#bar{padding-top:4px;padding-bottom:4px}
+ #tabs{margin-top:7px}
+ #priority,#checklist{margin-top:4px}
+ #checklist label{padding:5px 0}
+}
+@media(max-width:589px){
+ .wrap{padding:0 12px}
+ #start h1{font-size:22px}
+ .scenePick{gap:6px}
+ #sceneDefault{padding:6px}
+ #drop .art{width:98px}
+ #drop button{padding:9px 12px}
+ #prompt{font-size:19px}
+ #drop .small{font-size:13px}
+ .resources button,.shortcuts button{font-size:13px;gap:6px}
+ .resources button:after,.shortcuts button:after{display:none}
+ .workspace{grid-template-columns:1fr}
+ .grid{gap:6px}
+ .grid section{padding:9px}
+ .grid h3 small{display:none}
+ #verify{font-size:11px}
+ #features,#balances{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #actions{gap:2px}#actions button{padding:5px 6px}
+ #tabs{grid-template-columns:repeat(3,1fr)}
+ #views button{font-size:12px}
+ #analysis{height:auto;max-height:none}
+ #table{max-height:60vh}
+}
+@media(max-width:509px){
+ .safe{font-size:12px}.logo{font-size:15px}
+ #drop{padding:22px 10px;gap:8px}
+ #drop .art{width:115px;height:auto}
+ #drop .flex{gap:7px}
+ #drop .small{margin:2px 0 14px}
+ .resources button{flex-direction:column;gap:5px;font-size:12px;padding:10px 0}
+ .privacy{max-width:320px}
+ #views{gap:0}
+ #title{gap:3px}
+ #actions #report,#actions #export{font-size:12px}
+ .logo span{display:none}
+ #title h1{display:none}
+ #actions label{margin:0;font-size:12px}
+ #actions button{padding:5px 4px}
+ .grid{grid-template-columns:1fr}
+ .grid section{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 5px;padding:9px 13px}
+ .grid section h3{grid-row:1/3}.grid section .big,.grid section>small{text-align:right;margin:0}
+ .grid section>small{font-size:12px}.grid .big{font-size:21px}
+ #app{padding-block:6px}.grid, #features{margin-block:7px}#balances{padding:8px 0}
+ #actions{flex-wrap:wrap}header:has(#actions:not([hidden])){position:static}
+ #viewBar{padding-top:2px}
+ .ruleCard #rules{gap:9px}
+ #checkCount{font-size:11px}
+}
+@media(max-width:509px) and (max-height:540px){
+ #drop .art{display:none}
+ #drop{padding:14px 7px;margin:10px 0}
+ .resources button{min-height:42px;padding:7px 0}
+ .resources .glyph{display:none}
+ #start{margin-top:10px;padding-bottom:6px}
+ .privacy{margin-top:6px}
+}
+@media(max-height:399px) and (min-width:510px){
+ #start{margin-top:10px;padding-bottom:6px}
+ :root{--gap:7px}
+ #drop{margin:10px auto;padding:clamp(14px,5vh,20px) 10px;gap:20px}
+ #overview .grid section,#overview .balanceCard{padding-block:7px}
+ #ruleTabs button{padding:3px}
+ #breakdown .row{padding:3px 0}
+ #monthlyView #chart{height:clamp(43px,calc(100vh - 330px),70px)}
+ #monthlyView section{padding-block:6px}
+ #drop .art{width:112px}
+ .resources button{min-height:43px}
+ .privacy{margin-top:7px}
+}
+@media(max-height:300px){
+ #drop .small,.privacy{display:none}
+ #drop .art{max-width:86px}
+ #drop h2{margin-bottom:7px}
+ #drop{padding:8px 6px}
+ header{position:static}
+}
+
+@media(min-width:510px) and (min-height:400px) and (max-height:449px){
+ #start{margin-top:14px}
+ #drop{margin-block:13px;padding-block:25px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<header><div class="wrap row"><div class="logo flex"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 19v-6m5 6V8m6 11V4m5 15V8" stroke-width="3"/></svg>FlowLedger<span>贷前流水分析</span></div><div class="flex"><span class="safe"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.9"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 11l3 3 5-5"/></svg>本机分析 · 流水不上传</span><button id="clear" hidden>清空</button><button id="replace" class="primary" hidden>更换文件</button></div></div></header>
+<header>
+<div class="wrap row toolbar">
+<div class="logo flex"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 19v-6m5 6V8m6 11V4m5 15V8" stroke-width="3"/></svg>FlowLedger<span>贷前流水分析</span></div>
+<span class="safe"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.9"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 11l3 3 5-5"/></svg>本机分析 · 流水不上传</span>
+<div class="flex" id="actions" hidden><label title="关闭后会显示原文，明细 CSV 也将包含原文"><input id="mask" type="checkbox" checked>脱敏<span>显示与导出</span></label><button class="primary" id="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 10H4v11h16V10h-4M12 15V3M8 7l4-4 4 4"/></svg>导出脱敏报告</button><button id="export">导出全部明细 CSV</button><button id="replace" aria-label="更换文件">更换<span>文件</span></button><button id="clear">清空</button></div>
+</div>
+<div class="wrap" id="viewBar" hidden>
+<nav id="views" aria-label="分析页面">
+<button data-view-id="overview">收支概览</button><button data-view-id="monthlyView">月度分析</button><button data-view-id="reviewView">重点复核</button><button data-view-id="settings">剔除与规则</button><button data-view-id="analysis">流水明细</button>
+</nav>
+</div>
+</header>
 <main class="wrap">
 <input id="file" type="file" accept="application/pdf,.pdf,.csv,text/csv" hidden>
 <div id="error" role="alert" hidden></div>
 <div id="start" hidden>
-<h1>导入银行流水</h1>
-<p class="sub">选择核对场景，导入后查看收支、日均余额和还款线索。</p>
+<div class="intro">
+<div><h1>导入银行流水</h1><p class="sub">选择核对场景，查看收支、日均余额和还款线索。</p></div>
 <div id="sceneSegments" class="segment" role="group" aria-label="核对场景"></div>
 <label class="scenePick">核对场景 <select id="sceneDefault" aria-label="导入前选择核对场景"></select></label>
+</div>
 <section id="drop">
 <svg class="art" viewBox="0 0 180 124" fill="none" aria-hidden="true">
  <defs>
@@ -195,39 +439,68 @@ tbody tr:hover{background:#f2f7ff}tfoot{font-weight:650;background:#f4f8ff}
  <circle cx="137" cy="93" r="20" fill="#087cff"/>
  <path d="M137 103V83m-8 8 8-8 8 8" stroke="#fff" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>
+<div class="dropCopy">
 <h2 id="prompt" aria-live="polite">拖入一份 PDF 或 CSV</h2>
-<p class="small">单个人民币账户，支持无密码的文字版 PDF 或 CSV 表格</p>
+<p class="small">单个人民币账户 · PDF 需无密码、可复制文字</p>
 <div class="flex"><button class="primary" id="choose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>选择流水文件</button><button id="demo">体验模拟账单</button></div>
+</div>
 </section>
-<h2 class="groupTitle">银行与文件格式</h2>
+<section class="resources" aria-label="银行与文件格式">
+<button id="banksHelp"><span class="glyph green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9L12 3L22 9ZM5 12v6m4-6v6m6-6v6m4-6v6M2 21h20"/></svg></span>支持的银行</button>
+<button id="formatHelp"><span class="glyph " aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M8 11h8M8 15h7M8 18h4"/></svg></span>文件要求</button>
+<button id="template" title="下载 CSV 模板"><span class="glyph purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM3 9h18M3 14h18M10 9v11"/></svg></span>下载 CSV 模板</button>
+</section>
+<p class="small privacy">仅处理已获授权的资料。默认脱敏，更换文件或关闭窗口会清空结果。</p>
+<dialog id="help" aria-labelledby="helpTitle">
+<div class="row"><h2 id="helpTitle">银行与文件格式</h2><button id="closeHelp" aria-label="关闭说明">×</button></div>
 <section class="guide">
-<div class="item"><span class="glyph green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9L12 3L22 9ZM5 12v6m4-6v6m6-6v6m4-6v6M2 21h20"/></svg></span><div><strong>农业银行</strong><p>农行专用解析已用一份《账户活期交易明细清单》实测。</p></div></div>
-<div class="item"><span class="glyph " aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M8 11h8M8 15h7M8 18h4"/></svg></span><div><strong>其他银行 PDF</strong><span class="badge">试用</span><p>可尝试工行、建行、中行、交行、招行、邮储、平安、中信等。通用解析仅测试过模拟版式。</p>
-<details><summary>查看 PDF 要求</summary><p>每页需有日期、余额和收支金额，支持正负号、借贷标记或收支分列。扫描件、复杂折行或多币种账单请先整理为单账户人民币 CSV。</p></details>
+<div class="item banks"><span class="glyph green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9L12 3L22 9ZM5 12v6m4-6v6m6-6v6m4-6v6M2 21h20"/></svg></span><div><strong>农业银行</strong><p>支持《账户活期交易明细清单》，已用一份真实版式验证。</p></div></div>
+<div class="item"><span class="glyph " aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M8 11h8M8 15h7M8 18h4"/></svg></span><div><span class="banks"><strong>其他银行 PDF</strong><span class="badge">试用</span></span><strong class="formats">PDF 文件</strong><p class="banks">可尝试工行、建行、中行、交行、招行、邮储、平安、中信等。通用解析仅测试过模拟版式。</p>
+<p class="formats">请使用无密码、可复制文字的 PDF。每页需有日期、余额和收支金额，支持正负号、借贷标记或收支分列。扫描件、复杂折行或多币种账单请先整理为单账户人民币 CSV。</p>
 </div></div>
-<div class="item"><span class="glyph purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM3 9h18M3 14h18M10 9v11"/></svg></span><div><div class="row"><strong>CSV 表格</strong><button id="template" class="link">下载 CSV 模板</button></div>
-<details><summary>查看填写说明</summary><p>请覆盖模板中的示例行。日期使用 YYYY-MM-DD，时间使用 HH:MM:SS。不知道时间可留空，该笔不参与快进快出匹配。保持原始顺序和逐笔余额。</p></details></div></div>
+<div class="item formats"><span class="glyph purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM3 9h18M3 14h18M10 9v11"/></svg></span><div><div class="row"><strong>CSV 表格</strong></div>
+<p>请覆盖模板中的示例行。日期使用 YYYY-MM-DD，时间使用 HH:MM:SS。不知道时间可留空，该笔不参与快进快出匹配。保持原始顺序和逐笔余额。</p></div></div>
 </section>
-<p class="small privacy">仅处理已获授权的资料。默认隐藏交易对手姓名和附言，更换文件或关闭窗口会清空分析结果。请妥善保管导出的文件。</p>
+
+</dialog>
 </div>
 <div id="app" hidden>
-<div class="row" id="title"><div><h1>客户收支概览</h1><p class="small" id="meta"></p></div><div class="flex"><label><input id="mask" type="checkbox" checked>脱敏显示与导出</label><button class="primary" id="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 10H4v11h16V10h-4M12 15V3M8 7l4-4 4 4"/></svg>导出脱敏报告</button><button id="export">导出全部明细 CSV</button></div></div>
-<div id="warn" hidden></div><div class="grid" id="cards"></div>
+<div id="overview" data-view>
+<div id="title" class="row"><div><h1>客户收支概览</h1><p class="small" id="meta"></p></div><span id="verify" class="badge ok"></span></div>
+<div id="warn" hidden></div>
+<div class="grid" id="cards"></div>
+<section class="balanceCard">
+<div class="row"><h2><span class="glyph purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h17v14H3zM3 6l14-4v4M20 11h-6v4h6"/></svg></span>账户余额</h2><small>原账 · 人民币元</small></div>
+<div id="balances"></div>
+<details class="notes"><summary>核对原始收支与余额</summary><footer id="footer"></footer></details>
+</section>
+<div class="shortcuts">
+<button data-jump="monthlyView">查看月度收支</button>
+<button data-jump="reviewView">查看复核线索</button>
+<button data-jump="settings">查看剔除明细</button>
+</div>
+</div>
+<div id="monthlyView" data-view hidden>
 <section class="metrics">
 <div class="row"><h2><span class="glyph " aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0ZM12 7v5l4 2"/></svg></span>月度收支与还款线索</h2><small id="metricsTitle"></small></div>
 <div id="features"></div>
-<div id="balances"></div>
+
 <details class="notes"><summary>查看统计口径</summary><p id="explain" class="small"></p></details>
 </section>
-<div class="workspace">
+<section style="min-width:0"><div class="row"><h2><span class="glyph purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19v-6m5 6V8m6 11V4m5 15V8"/></svg></span>月度收支</h2><div class="small"><i class="dot"></i>入账<i class="dot out"></i>支出　元</div></div><div class="scroller"><div id="chart"></div></div><div id="hint"></div></section>
+</div>
+<div id="reviewView" data-view hidden><div class="workspace">
 <section><div class="row"><h2><span class="glyph orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16.5 10a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0ZM15 15l6 6M10 6.8v3.8M10 13v.2"/></svg></span>优先复核</h2><small>全期 · 线索可重叠</small></div><div id="priority"></div></section>
 <section><div class="row"><h2><span class="glyph green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6l1.5 1.5L7.5 4M11 6h10M3 12l1.5 1.5L7.5 10M11 12h10M3 18l1.5 1.5L7.5 16M11 18h10"/></svg></span>核对清单 <small id="checkCount" aria-live="polite"></small></h2><select id="scene" aria-label="核对场景"></select></div>
 <div id="checklist"></div>
 <p class="small">切换场景只调整清单。勾选状态随当前场景一并导出。</p>
 </section>
 </div>
-<details id="settings"><summary>调整统计规则 <small id="summary"></small></summary>
-<div id="controls">
+</div>
+<div id="settings" data-view hidden data-pane="excluded">
+<nav id="ruleTabs" aria-label="剔除与规则"><button data-pane="excluded" class="active" aria-pressed="true">剔除明细</button><button data-pane="rules" aria-pressed="false">调整统计规则</button></nav>
+<section class="ruleCard"><h2><span class="glyph " aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 4h4v6H7zM13 14h4v6h-4z"/></svg></span>调整统计规则</h2>
+<p class="small" id="summary"></p><div id="controls">
 <form id="rules" class="flex">
 <label>补录户名 <input id="owner" type="password" autocomplete="off" placeholder="留空使用原文" maxlength="60"></label>
 <label><input id="self" type="checkbox" checked>剔除同名划转</label>
@@ -239,22 +512,21 @@ tbody tr:hover{background:#f2f7ff}tfoot{font-weight:650;background:#f4f8ff}
 <label><input id="merge" type="checkbox" checked>允许合并连续转账</label>
 <button class="primary">应用规则</button><button id="restoreDefaults" type="button">重置规则和手动调整</button>
 </form>
-<div class="small">
+<details class="notes"><summary>查看匹配规则</summary><div class="small">
 <p>按金额正负区分入账与支出。仅当对手与完整户名一致，且摘要属于转存、转支、转账、汇入、汇出等划转类型，或附言含提现、充值、转账时，默认视为同名划转。仅凭姓名无法确认账户归属。</p>
 <p>先抵消相邻、同对手、60 秒内等额反向的冲正与原交易。再匹配先入后出，差额按入账总额计算，缺少时间或标为冲正的交易不参与。允许一侧合并同一对手的 2 至 5 笔连续同向转账类交易。优先笔数少、相对差额小、间隔短的组合，每笔只匹配一次。全为同名划转的组合直接归入同名划转。</p>
 <p>匹配后整组剔除，包括组内同名划转，剩余同名划转单独剔除。手动调整优先于自动分类，不重新配对。更改规则时保留手动调整。分组依据时间和金额推测，请核对用途。</p>
-</div><div id="manual"></div></div></details>
-<div class="split">
-<section style="min-width:0"><div class="row"><h2><span class="glyph purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19v-6m5 6V8m6 11V4m5 15V8"/></svg></span>月度收支</h2><div class="small"><i class="dot"></i>入账<i class="dot out"></i>支出　元</div></div><div class="scroller"><div id="chart"></div></div><div id="hint"></div></section>
-<section><div class="row"><h2><span class="glyph gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0ZM8 12h8"/></svg></span>剔除明细</h2><span id="removed" class="small"></span></div><div id="breakdown"></div><p id="review" class="small"></p></section>
-</div>
-<div class="row"><span id="verify" class="badge ok"></span><small>脱敏时隐藏附言、渠道和日志号，以编号代替对手。导出的汇总报告始终脱敏。</small></div>
-<section id="analysis">
-<nav id="tabs"></nav><div id="bar" class="row"></div>
+</div></details><div id="manual"></div></div></section>
+<section class="exclusions"><div class="row"><h2><span class="glyph gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0ZM8 12h8"/></svg></span>剔除明细</h2><span id="removed" class="small"></span></div><div id="breakdown"></div><p id="review" class="small"></p></section></div>
+<section id="analysis" data-view hidden>
+<nav id="tabs" aria-label="明细分类"></nav><div id="bar" class="row"></div>
 <div id="filters" class="flex"></div><div class="scroller" id="table"></div><div class="row" id="pages"></div>
 </section>
-<footer id="footer"></footer>
 </div>
+<dialog id="transaction" aria-labelledby="transactionTitle">
+<div class="row"><h2 id="transactionTitle">交易详情</h2><button id="closeTransaction" aria-label="关闭详情">×</button></div>
+<dl id="transactionInfo"></dl>
+</dialog>
 <noscript>请在浏览器中启用 JavaScript 后打开此文件。</noscript>
 </main>
 <script>
