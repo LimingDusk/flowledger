@@ -2,8 +2,12 @@ name: Windows
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional release version such as 3.0.1'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -20,8 +24,43 @@ jobs:
       - name: Build local-only interface
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
+          if ($LASTEXITCODE) { throw 'npm ci failed' }
           node tests/analysis.cjs
+          if ($LASTEXITCODE) { throw 'Analysis tests failed' }
           node scripts/web.cjs
       - name: Build and test Windows desktop with a synthetic PDF
         run: ./scripts/desk.ps1
 
+      - name: Compile launcher and run update tests
+        run: |
+          dotnet build windows/launcher/FlowLedger.csproj -c Release -o stage/boot
+          if ($LASTEXITCODE) { throw 'Launcher build failed' }
+          dotnet run --project tests/update/Test.csproj -c Release
+      - name: Sign checked release
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != ''
+        env:
+          FLOWLEDGER_SIGNING_KEY: ${{ secrets.FLOWLEDGER_SIGNING_KEY }}
+          VERSION: ${{ inputs.version }}
+        run: node scripts/package.cjs "$env:VERSION"
+      - name: Verify and archive release
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != ''
+        run: |
+          $p = Start-Process .\dist\FlowLedger.exe -ArgumentList '--verify' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Windows launcher verification failed" }
+          dotnet run --project tests/update/Test.csproj -c Release -- dist/app
+          if ($LASTEXITCODE) { throw 'Signed package verification failed' }
+          python scripts/archive.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-checks
+          path: |
+            start.png
+            result.png
+            desk-smoke.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != ''
+        with:
+          name: windows-release
+          path: artifacts/

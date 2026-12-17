@@ -66,6 +66,7 @@ namespace FlowLedger.Desktop
             testing = smoke;
             exitCode = smoke ? 1 : 0;
             Text = smoke ? "FlowLedger · 模拟账单自检" : "FlowLedger · 贷前流水复核";
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(800, 540);
@@ -73,8 +74,15 @@ namespace FlowLedger.Desktop
             Size = new Size(Math.Min(1360, area.Width), Math.Min(940, area.Height));
             status.Text = message;
             status.ToolTipText = message;
-            var strip = new StatusStrip { SizingGrip = false, ShowItemToolTips = true };
-            var options = new ToolStripButton("更新设置") { DisplayStyle = ToolStripItemDisplayStyle.Text };
+            status.ForeColor = Color.FromArgb(86, 96, 112);
+            var strip = new StatusStrip {
+                SizingGrip = false, ShowItemToolTips = true, BackColor = Color.FromArgb(245, 246, 250),
+                Renderer = new StatusRenderer(), Padding = new Padding(17, 4, 12, 4)
+            };
+            var options = new ToolStripButton("更新设置") {
+                DisplayStyle = ToolStripItemDisplayStyle.Text, ForeColor = Color.FromArgb(0, 102, 210),
+                Padding = new Padding(8, 3, 8, 3)
+            };
             string home = Environment.GetEnvironmentVariable("FLOWLEDGER_HOME");
             string launcher = null;
             if (!smoke && !string.IsNullOrWhiteSpace(home) && Path.IsPathRooted(home)
@@ -102,6 +110,28 @@ namespace FlowLedger.Desktop
             Shown += Initialize;
             watchdog.Tick += (s, e) => Fail("桌面界面自检超时。");
             FormClosed += (s, e) => { finishing = true; watchdog.Dispose(); };
+        }
+
+        sealed class StatusRenderer : ToolStripProfessionalRenderer
+        {
+            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+            {
+                e.Graphics.Clear(e.ToolStrip.BackColor);
+            }
+
+            protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+            {
+                using (var edge = new Pen(Color.FromArgb(226, 229, 236)))
+                    e.Graphics.DrawLine(edge, 0, 0, e.ToolStrip.Width, 0);
+            }
+
+            protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
+            {
+                if (!e.Item.Selected && !e.Item.Pressed) return;
+                var blue = e.Item.Pressed ? Color.FromArgb(208, 227, 253) : Color.FromArgb(226, 238, 255);
+                using (var fill = new SolidBrush(blue))
+                    e.Graphics.FillRectangle(fill, 0, 0, e.Item.Width, e.Item.Height);
+            }
         }
 
         async void Initialize(object sender, EventArgs args)
@@ -233,12 +263,41 @@ namespace FlowLedger.Desktop
             }));
         }
 
+        async Task CaptureSmokePage(CoreWebView2 core, string name)
+        {
+            if (!testing || finishing) return;
+            // ExecuteScriptAsync does not await page promises. Poll a paint checkpoint
+            // after layout, font loading, finite transitions and two animation frames.
+            await core.ExecuteScriptAsync(@"window.__flowPainted=false;
+                document.fonts.ready.then(() => Promise.allSettled(document.getAnimations()
+                    .filter(a=>a.effect && Number.isFinite(a.effect.getComputedTiming().endTime))
+                    .map(a=>a.finished)))
+                .then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>window.__flowPainted=true)));");
+            for (int i = 0; i < 120 && !finishing; ++i)
+            {
+                await Task.Delay(70);
+                if (finishing) return;
+                if (await core.ExecuteScriptAsync("window.__flowPainted") != "true") continue;
+                using (var output = File.Create(Path.GetFullPath(name)))
+                {
+                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
+                    if (output.Length == 0) throw new InvalidDataException("Empty screenshot: " + name);
+                }
+                Log("Captured " + name);
+                return;
+            }
+            if (!finishing) throw new TimeoutException("Page paint timed out: " + name);
+        }
+
         async Task SmokeTest(CoreWebView2 core)
         {
             const string visible = "const visible=s=>{const el=document.querySelector(s);return !!(el&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')};";
             string ready = await core.ExecuteScriptAsync("(()=>{" + visible +
-                "if(!visible('#start')||!visible('#demo'))return false;document.querySelector('#demo').click();return true})()");
+                "return visible('#start')&&visible('#demo')})()");
             if (ready != "true") throw new InvalidOperationException("Start screen or demo button missing.");
+            await CaptureSmokePage(core, "start.png");
+            if (finishing) return;
+            await core.ExecuteScriptAsync("document.querySelector('#demo').click()");
             Log("Clicked demo button.");
             for (int i = 0; i < 200 && !finishing; i++)
             {
@@ -249,10 +308,15 @@ namespace FlowLedger.Desktop
                     if(!visible('#app')||!visible('#cards')||!visible('#clear'))return false;
                     const cards=document.querySelector('#cards').innerText;
                     if(!cards.replace(/,/g,'').includes('19600.00'))return 'Unexpected demo net amount: '+cards.slice(0,280);
-                    document.querySelector('#clear').click();
-                    return visible('#start')&&!visible('#app')&&document.querySelector('#cards').textContent===''})()");
+                    return true})()");
                 if (result == "true")
                 {
+                    await CaptureSmokePage(core, "result.png");
+                    if (finishing) return;
+                    string cleared = await core.ExecuteScriptAsync("(()=>{" + visible +
+                        @"document.querySelector('#clear').click();
+                        return visible('#start')&&!visible('#app')&&document.querySelector('#cards').textContent===''})()");
+                    if (cleared != "true") throw new InvalidOperationException("Clear did not reset the demo.");
                     Log("PASS: demo rendered 19,600.00; clear returned to the empty start screen.");
                     exitCode = 0;
                     finishing = true;

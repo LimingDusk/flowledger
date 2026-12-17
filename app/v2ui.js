@@ -17,6 +17,7 @@ function loadData(d){
  data.checks=new Map()
  $('scene').value=$('sceneDefault').value||'通用'
  $('sceneDefault').value='通用'
+ drawSceneSegments()
  drawChecklist()
  manual.clear();custom.clear();resetFilter();tab=5;mode='全部';month=query=way='';page=0;groupMode='快进快出'
  $('rules').reset();sync();options=getOptions();render()
@@ -41,8 +42,9 @@ function render(){
  const {rs,groups,kept,excluded}=result,raw=sum(rs),s=sum(kept),ex=sum(excluded)
  monthly=period(data,kept,rs);refreshMetrics()
  $('meta').textContent=data.bank+' · '+data.source+'　'+data.from+' 至 '+data.to+'　'+(data.source==='CSV'?'':data.pages+' 页 · ')+rs.length+' 笔'
- $('cards').innerHTML='<section><h3>筛选后净额（元）</h3><div class="big">'+signed(s.net)+'</div><small>原始净额　'+signed(raw.net)+'</small></section>'+
- ['入账','支出'].map((name,i)=>'<section><h3><i class="dot '+(i?'out':'')+'" style="margin-left:0"></i>筛选后'+name+'（元） · '+(i?s.out:s.inc)+' 笔</h3><div class="big '+(i?'minus':'plus')+'">'+money(i?s.b:s.a)+'</div><small>原始'+name+'　'+money(i?raw.b:raw.a)+'</small></section>').join('')
+ const icon=(shape,colour='')=>'<span class="glyph '+colour+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+shape+'"/></svg></span>'
+ $('cards').innerHTML='<section><h3>'+icon('M4 8h16l-4-4M20 16H4l4 4')+'筛选后净额<small>元</small></h3><div class="big">'+signed(s.net)+'</div><small>原始净额　'+signed(raw.net)+'</small></section>'+
+ ['入账','支出'].map((name,i)=>'<section><h3>'+icon(i?'M5 19 19 5M7 5h12v12':'M19 5 5 19M17 19H5V7',i?'orange':'green')+'筛选后'+name+'<small>'+(i?s.out:s.inc)+' 笔</small></h3><div class="big '+(i?'minus':'plus')+'">'+money(i?s.b:s.a)+'</div><small>原始'+name+'　'+money(i?raw.b:raw.a)+'</small></section>').join('')
  $('summary').textContent=[o.self&&data.owner&&!/[*＊•×]/.test(data.owner)?(o.allSelf?'剔除全部同名交易':'剔除同名划转'):'',o.fast?'快进快出 ≤ '+o.hours+' 小时，差额 ≤ '+o.tol+'%'+(o.merge?'，允许合并':'，仅单笔'):'',o.rev?'抵消冲正':'',custom.size?'手动分类 '+custom.size+' 笔':'',manual.size?'手动调整 '+manual.size+' 笔':''].filter(Boolean).join('　·　')||'全部计入'
  $('manual').innerHTML=manual.size?button('撤销全部手动调整（'+manual.size+' 笔）','undo'):''
  $('removed').textContent='共剔除 '+ex.n+' 笔 · 计入 '+s.n+' 笔'
@@ -234,3 +236,20 @@ $('checklist').onchange=e=>{
  else checked.delete(i)
  $('checkCount').textContent=checked.size+' / '+profiles[$('scene').value||'通用'].length
 }
+
+// The native picker and desktop segmented control share one selection.
+function drawSceneSegments(){
+ const current=$('sceneDefault').value||'通用'
+ $('sceneSegments').innerHTML=Object.keys(profiles).map(name=>
+  '<button type="button" data-scene="'+esc(name)+'" aria-pressed="'+(current===name)+'" class="'+(current===name?'active':'')+'">'+esc(name)+'</button>'
+ ).join('')
+}
+$('sceneSegments').onclick=e=>{
+ const name=e.target.dataset.scene
+ if(!name)return
+ $('sceneDefault').value=name
+ drawSceneSegments()
+ $('sceneSegments').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+}
+$('sceneDefault').onchange=drawSceneSegments
+drawSceneSegments()

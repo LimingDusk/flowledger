@@ -181,7 +181,7 @@ function readBank(pages){
     if(x.time&&/^\d{2}:\d{2}:\d{2}$/.test(x.time)&&prev&&!prev.x.time&&prev.y-row.y<=15)prev.x.time=x.time
     assert(![x.amount,x.inc,x.out,x.bal].some(v=>/\d/.test(v))&&!/(?:19|20)\d\d[./年-]?\d\d[./月-]?\d\d/.test(row.text),msg+' 存在无法定位的日期或金额。')
     if(prev&&row.items.every(t=>t.y>prev.y-15)&&!x.bal&&!x.amount&&!x.inc&&!x.out){
-     for(let k of ['type','peer','note','channel','time'])if(x[k])prev.x[k]=(prev.x[k]||'')+x[k]
+     for(let k of ['type','peer','note','channel'])if(x[k])prev.x[k]=(prev.x[k]||'')+x[k]
     }
     continue
    }
