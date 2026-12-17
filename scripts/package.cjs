@@ -3,6 +3,8 @@
 const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto'), zlib=require('node:zlib')
 const version=process.argv[2]?.replace(/^v/,'')
 if (!/^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}$/.test(version))throw Error('Use x.y.z')
+const {stageDesktop}=require('./desktop.cjs')
+const names=stageDesktop()
 const local=process.env.FLOWLEDGER_KEY_FILE
 const key=crypto.createPrivateKey(local?fs.readFileSync(local):process.env.FLOWLEDGER_SIGNING_KEY)
 const pub=crypto.createPublicKey(key).export({format:'jwk'})
@@ -14,16 +16,11 @@ const app='dist/app/'
 const copy=(a,b)=>fs.copyFileSync(a,b)
 for(let name of ['FlowLedger.exe','FlowLedger.exe.config'])copy('stage/boot/'+name,'dist/'+name)
 fs.writeFileSync('dist/README.txt','\ufeff'+fs.readFileSync('使用说明.txt','utf8').replace(/\r?\n/g,'\r\n'))
-const names=['Desk.exe','Desk.exe.config','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll']
-for(let name of names)copy('stage/desk/'+name,app+name)
-copy('stage/desk/runtimes/win-x64/native/WebView2Loader.dll',app+'WebView2Loader.dll')
-names.push('WebView2Loader.dll')
 const nuget=process.env.NUGET_PACKAGES || path.join(require('os').homedir(),'.nuget','packages')
 for(const name of ['LICENSE.txt','NOTICE.txt']){
   copy(path.join(nuget,'microsoft.web.webview2','1.0.3537.50',name),app+'WebView2-'+name)
   names.push('WebView2-'+name)
 }
-for(const file of ['index.html','settings.html','v2core.js','v2ui.js','insight.js','banks.js','v2loader.js','pdf.js','pdf.worker.js','characters.js','demo.js','NOTICE.txt'])names.push('web/'+file)
 const files=names.sort().map(file=>{
   const data=fs.readFileSync(app+file)
   const sha256=crypto.createHash('sha256').update(data).digest('hex')

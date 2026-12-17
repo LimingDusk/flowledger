@@ -25,7 +25,7 @@ namespace FlowLedger {
         Version selected, packaged;
 
         internal UpdateService(string home,Version current=null,string storage=null) {
-            root=storage ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FlowLedger");
+            root=storage ?? Locations.Storage(home);
             Directory.CreateDirectory(root);
             shipped=Path.Combine(home,"app");
             versions=Path.Combine(root,"win-x64");
@@ -37,6 +37,7 @@ namespace FlowLedger {
             running=current;
         }
 
+        internal void TrimHistory() { VersionHistory.Clean(versions,running); }
         internal bool Rollback { get { return File.Exists(original); } }
         internal bool Automatic { get { return !Rollback && !File.Exists(pause); } }
         internal Build Select() { return Updates.Select(shipped,versions,Rollback); }

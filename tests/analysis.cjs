@@ -10,10 +10,10 @@ const source = name => fs.readFileSync(path.join(root, 'app', name), 'utf8')
 
 // The embedded app uses classic scripts. Load their shared scope and the three
 // presentation helpers needed by reportHTML without initializing a browser.
-const formats = source('v2ui.js').split(/\r?\n/).filter(line => /^const (esc|money|signed)\s*=/.test(line))
-assert.equal(formats.length, 3, 'Check report helper bindings in v2ui.js')
+const formats = source('ui.js').split(/\r?\n/).filter(line => /^const (esc|money|signed)\s*=/.test(line))
+assert.equal(formats.length, 3, 'Check report helper bindings in ui.js')
 const {readBank, readCSV, compute, sum, prepare, period, indicators, balanceSummary, reportHTML, cashFlow, matchesEntry} =
-  new Function([...['v2core.js', 'banks.js', 'insight.js'].map(source), ...formats,
+  new Function([...['core.js', 'banks.js', 'insight.js'].map(source), ...formats,
     'return {readBank,readCSV,compute,sum,prepare,period,indicators,balanceSummary,reportHTML,cashFlow,matchesEntry}'
   ].join('\n'))()
 const defaults = {self:true, allSelf:false, fast:true, merge:true, rev:true, hours:24, tol:1}

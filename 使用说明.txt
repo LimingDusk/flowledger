@@ -1,14 +1,16 @@
-FlowLedger  |  Windows x64 便携版使用说明
+FlowLedger  |  Windows x64 使用说明
 
-一、首次打开
+一、安装和打开
 
-适用于 Windows 10/11 x64，需安装 .NET Framework 4.8 和 Microsoft Edge WebView2 Evergreen 运行时。
-请从 https://github.com/LimingDusk/flowledger/releases/latest 下载名称以 Windows-x64.zip 结尾的发行包。
-完整解压到本机独立文件夹，双击根目录的 FlowLedger.exe。保留 app 文件夹及全部文件，不要单独运行 Desk.exe。
-当前程序未做 Windows Authenticode 签名。如系统提示来源不明，请先核对发行来源或联系管理员，保持安全防护开启。
-可先点“体验模拟账单”熟悉操作。分析可离线使用，自动更新也无需 GitHub 账号或授权。
+支持 Windows 10/11 x64，需安装 .NET Framework 4.8 和 Microsoft Edge WebView2 Evergreen 运行时。
+下载地址 https://github.com/LimingDusk/flowledger/releases/latest
 
-v3.1.4 简化了界面，计算规则不变。v3.1.1 至 v3.1.3 可直接增量更新，操作见第五节。v3.0.0 或 v3.1.0 用户请先导出结果、关闭旧版，将完整发行包解压到新文件夹，从新文件夹启动。
+安装版　双击 FlowLedger-Setup.exe，安装完成后打开桌面上的 FlowLedger。仅为当前用户安装。
+便携版　将 Windows-x64.zip 完整解压，打开根目录的 FlowLedger.exe。请保持目录完整。
+请勿单独运行 app 里的 Desk.exe。安装包和程序未做 Windows Authenticode 签名，请核对下载来源并保持系统安全防护开启。
+
+可先点“体验模拟账单”熟悉操作。分析可离线使用，自动更新无需 GitHub 账号。
+v3.1.1 至 v3.1.4 的便携版可直接增量升级。切换到安装版需单独运行一次安装包，两种版本的更新缓存和设置互相独立。
 
 二、选场景，导入账单
 
@@ -51,8 +53,17 @@ v3.1.4 简化了界面，计算规则不变。v3.1.1 至 v3.1.3 可直接增量�
 
 打开“更多选项”可进行以下操作。
   离线更新　　　在联网设备上从发行页下载更高版本的完整 Windows x64 发行 ZIP，复制到本机，直接选择原始 ZIP，无需解压。
-  切回初始版本　返回当前便携包自带的版本。需要重新使用已下载的新版时，选“恢复新版”。
+  切回初始版本　返回安装包或便携包自带的版本，并暂停更新。需要重新使用已下载的新版时，选“恢复新版”。
   清除旧版凭据　仅曾保存凭据时显示。此操作只删除本机副本，不撤销 GitHub 上的授权。
 
 更新就绪或切换版本后，先导出当前工作，再关闭并重新打开软件使选择生效。
-如果主程序打不开，在解压目录打开 PowerShell，运行 .\FlowLedger.exe --settings。若沿用旧版便携包，此应急入口仍显示原版设置界面。
+如果主程序打不开，从开始菜单打开“FlowLedger 更新与恢复”。使用便携版时，在解压目录运行 .\FlowLedger.exe --settings。
+新版启动成功后，软件自动清理可安全删除的旧更新，保留随包版、当前版、最近一个已验证的旧更新和待启用版本。
+
+六、卸载安装版
+
+先导出需要的结果，关闭 FlowLedger。在 Windows 设置的“已安装的应用”或“应用和功能”中找到 FlowLedger，选择卸载。
+也可以按 Win + R，输入 %LOCALAPPDATA%\Programs\FlowLedger\Uninstall.exe 并打开。
+
+卸载会移除安装的程序、快捷方式和能确认归属的更新版本。原始流水、导出文件、便携版和用户自行添加的文件会保留。
+部分设置、临时缓存和使用中的文件可能保留在 %LOCALAPPDATA%\FlowLedger\Installed 下。

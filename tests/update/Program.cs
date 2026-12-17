@@ -23,10 +23,15 @@ static class Test {
         var versions=Path.Combine(scratch,"versions");
         Directory.CreateDirectory(Path.Combine(from,"web"));
         try {
+            if(args.Length==3 && args[0]=="--setup") {
+                InstallTest.Run(scratch,args[1],args[2]);
+                return;
+            }
             if(args.Length>=2) {
                 ProviderTest.Integration(args,versions);
                 return;
             }
+            HistoryTest.Run(scratch);
             OfflineTest.Run();
             using var signer=RSA.Create(3072);
             Updates.TestKey=signer.ToXmlString(false);

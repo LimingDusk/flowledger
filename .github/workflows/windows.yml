@@ -27,6 +27,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'npm ci failed' }
           node tests/analysis.cjs
           if ($LASTEXITCODE) { throw 'Analysis tests failed' }
+          node tests/assets.cjs
+          if ($LASTEXITCODE) { throw "Web resources failed" }
           node scripts/web.cjs
       - name: Build and test Windows desktop with a synthetic PDF
         run: ./scripts/desk.ps1
@@ -35,6 +37,8 @@ jobs:
         run: |
           dotnet build windows/launcher/FlowLedger.csproj -c Release -o stage/boot
           if ($LASTEXITCODE) { throw 'Launcher build failed' }
+          dotnet build windows/installer/Maintenance.csproj -c Release -o stage/maintenance
+          if ($LASTEXITCODE) { throw 'Installer helper build failed' }
           dotnet run --project tests/update/Test.csproj -c Release
       - name: Sign checked release
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != ''
@@ -49,7 +53,17 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Windows launcher verification failed" }
           dotnet run --project tests/update/Test.csproj -c Release -- dist/app
           if ($LASTEXITCODE) { throw 'Signed package verification failed' }
+          if (!(Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis --no-progress -y
+            if ($LASTEXITCODE) { throw 'Unable to prepare NSIS' }
+          }
           python scripts/archive.py
+          if ($LASTEXITCODE) { throw 'Building installer failed' }
+          $version = (Get-Content dist/app/flowledger-win-x64.json -Raw | ConvertFrom-Json).version
+          $folder = "artifacts/v$version"
+          dotnet run --project tests/update/Test.csproj -c Release -- --setup "$folder/FlowLedger-v$version-Windows-x64.zip" stage/maintenance/inventory.txt
+          if ($LASTEXITCODE) { throw 'Setup payload test failed' }
+          ./tests/installed.ps1 -Setup "$folder/FlowLedger-Setup.exe"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

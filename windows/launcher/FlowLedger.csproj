@@ -9,11 +9,8 @@
     <ApplicationManifest>../app.manifest</ApplicationManifest>
     <ApplicationIcon>../logo.ico</ApplicationIcon>
   </PropertyGroup>
+  <Import Project="../shared/UpdateCore.props" />
   <ItemGroup>
-    <EmbeddedResource Include="../public-key.xml" LogicalName="FlowLedger.PublicKey" />
-    <Reference Include="System.IO.Compression" />
-    <Reference Include="System.Net.Http" />
-    <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
   </ItemGroup>

@@ -24,7 +24,9 @@ namespace FlowLedger.Desktop
             Spring = true, TextAlign = ContentAlignment.MiddleLeft, AutoToolTip = false
         };
         readonly Timer watchdog = new Timer { Interval = 90000 };
-        bool finishing;
+        bool finishing, ready;
+        UpdateService updatesService;
+        readonly string home = Environment.GetEnvironmentVariable("FLOWLEDGER_HOME");
         int exitCode;
 
         [STAThread]
@@ -38,6 +40,18 @@ namespace FlowLedger.Desktop
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+                string basePath = Environment.GetEnvironmentVariable("FLOWLEDGER_HOME");
+                if (!smoke && (string.IsNullOrWhiteSpace(basePath) || !Path.IsPathRooted(basePath) ||
+                    basePath.StartsWith(@"\\", StringComparison.Ordinal) ||
+                    !File.Exists(Path.Combine(basePath,"FlowLedger.exe"))))
+                {
+                    MessageBox.Show("请从桌面快捷方式或 FlowLedger.exe 打开。","FlowLedger");
+                    return 1;
+                }
+                // Protect both the active cache entry and the installed baseline
+                // while a statement is open. Maintenance does not close the app.
+                using (var lease = File.Open(Application.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var origin = smoke ? null : File.Open(Path.Combine(basePath,"FlowLedger.exe"), FileMode.Open, FileAccess.Read, FileShare.Read))
                 using (var desk = new Desk(smoke, message))
                 {
                     Application.Run(desk);
@@ -81,18 +95,15 @@ namespace FlowLedger.Desktop
                 DisplayStyle = ToolStripItemDisplayStyle.Text, ForeColor = Color.FromArgb(0, 102, 210),
                 Padding = new Padding(8, 3, 8, 3)
             };
-            string home = Environment.GetEnvironmentVariable("FLOWLEDGER_HOME");
             options.Enabled = false;
             Version running;
-            if (!smoke && !string.IsNullOrWhiteSpace(home) && Path.IsPathRooted(home)
-                && !home.StartsWith(@"\\", StringComparison.Ordinal)
-                && File.Exists(Path.Combine(home, "FlowLedger.exe")))
+            if (!smoke)
             {
                 if (!Version.TryParse(Environment.GetEnvironmentVariable("FLOWLEDGER_VERSION"), out running))
                     running = Updates.Load(AppDomain.CurrentDomain.BaseDirectory).Number;
                 // Keep the settings UI in the signed desktop payload. Older launchers can
                 // receive layout fixes without the user having to replace the portable app.
-                var service = new UpdateService(home, running);
+                var service = updatesService = new UpdateService(home, running);
                 UpdatePanel panel = null;
                 browser.CoreWebView2InitializationCompleted += (s,e) => options.Enabled = e.IsSuccess;
                 options.Click += (s,e) =>
@@ -202,8 +213,7 @@ namespace FlowLedger.Desktop
                 }
                 string profile = testing
                     ? Path.Combine(Path.GetTempPath(), "FlowLedger-test-" + Guid.NewGuid().ToString("N"))
-                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "FlowLedger", "WebView2");
+                    : Path.Combine(Locations.Storage(home), "WebView2");
                 var env = await CoreWebView2Environment.CreateAsync(null, profile);
                 if (finishing) return;
                 var controller = env.CreateCoreWebView2ControllerOptions();
@@ -246,7 +256,30 @@ namespace FlowLedger.Desktop
                             Fail("页面加载失败，错误代码 " + e.WebErrorStatus);
                         return;
                     }
-                    if (!testing) return;
+                    if (!testing)
+                    {
+                        if (ready) return;
+                        try
+                        {
+                            var loaded = await core.ExecuteScriptAsync(
+                                "!!(document.getElementById('choose')?.onclick && document.getElementById('demo')?.onclick)");
+                            if (finishing) return;
+                            if (loaded != "true") { Fail("未能加载分析页面，请重新打开或切回初始版本。"); return; }
+                        }
+                        catch (Exception ex) { Fail("分析页面初始化失败。", ex); return; }
+                        ready = true;
+                        // Let history maintenance take the writer lock before the new
+                        // launcher starts its update check. Older launchers need no signal.
+                        await Task.Run(() => updatesService.TrimHistory());
+                        string signal = Environment.GetEnvironmentVariable("FLOWLEDGER_READY");
+                        if (signal != null && signal.StartsWith(@"Local\FlowLedger_Ready_", StringComparison.Ordinal))
+                        {
+                            try { using (var ev = System.Threading.EventWaitHandle.OpenExisting(signal)) ev.Set(); }
+                            catch (System.Threading.WaitHandleCannotBeOpenedException) { }
+                            catch (UnauthorizedAccessException) { }
+                        }
+                        return;
+                    }
                     try { await SmokeTest(core); }
                     catch (Exception ex) { Fail(ex.ToString()); }
                 };
