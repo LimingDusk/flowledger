@@ -7,6 +7,7 @@
     <Compile Include="../../windows/launcher/Updates.cs" Link="Updates.cs" />
     <Compile Include="../../windows/launcher/Provider.cs" Link="Provider.cs" />
     <Compile Include="../../windows/launcher/Offline.cs" Link="Offline.cs" />
+    <Compile Include="../../windows/launcher/UpdateService.cs" Link="UpdateService.cs" />
     <EmbeddedResource Include="../../windows/public-key.xml" LogicalName="FlowLedger.PublicKey" />
   </ItemGroup>
 </Project>

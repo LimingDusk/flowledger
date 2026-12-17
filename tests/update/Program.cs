@@ -48,6 +48,7 @@ static class Test {
                 using(var zip=new GZipStream(ms,CompressionMode.Compress))zip.Write(B(s));
                 return ms.ToArray();
             }
+            SettingsTest.Run(scratch,current,next,sig,Zip("new-rule"));
             ProviderTest.Run(scratch,current,sig.Concat(next).ToArray(),"part-"+Updates.Hash(B("new-rule"))+".gz",Zip("new-rule"));
             Fails(()=>Updates.Stage(current,versions,next,Sign(original),_=>throw new Exception()));
             Fails(()=>Updates.Stage(current,versions,next,sig,_=>Zip("tampered")));

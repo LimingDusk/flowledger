@@ -13,6 +13,7 @@ write('characters.js','const maps='+JSON.stringify(maps)+';\n')
 write('demo.js','const sample=null,demo="'+b64('testdata/fixture1.pdf')+'";\n')
 for (let f of ['pdf','pdf.worker']) fs.copyFileSync(lib('legacy/build/'+f+'.min.mjs'),dest+f+'.js')
 write('NOTICE.txt','PDF.js 5.6.205 — Mozilla Foundation\n'+read(lib('LICENSE'))+'\n'+read(lib('cmaps/LICENSE')))
+fs.copyFileSync('app/settings.html',dest+'settings.html')
 const scripts=['v2core.js','banks.js','insight.js','characters.js','demo.js','v2ui.js','v2loader.js']
 for(let name of scripts) if(fs.existsSync('app/'+name))fs.copyFileSync('app/'+name,dest+name)
 let head=read('app/v2.html').split('<script>')[0].replace("script-src 'unsafe-inline' blob:","script-src 'self'").replace('worker-src blob:',"worker-src 'self' blob:").replace("connect-src 'none'","connect-src 'self'")

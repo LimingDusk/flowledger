@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>软件更新</title>
+<style>
+:root{color-scheme:light;font:14px/1.45 "Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;color:#18181b;background:#f2f2f7;--blue:#066cde}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,p{margin:0}
+main{padding:16px;display:grid;gap:12px}
+section{background:#fff;border-radius:16px;box-shadow:0 1px 4px #16223508;min-width:0}
+button{border:none;background:transparent;color:inherit;font:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible{outline:3px solid #409bff;outline-offset:-3px}
+button:not(:disabled):hover{background-color:#f5f8ff}
+.summary{display:flex;padding:18px 16px;align-items:center;gap:13px}
+.brand{position:relative;width:44px;height:44px;flex:none}
+.brand svg{width:100%;height:100%;border-radius:12px;background:linear-gradient(155deg,#42b9ff,#007aff 66%,#0062e7);padding:8px;box-shadow:inset 0 1px 1px #fff5,0 2px 5px #147ce924}
+#indicator{position:absolute;bottom:-4px;right:-4px;border-radius:50%;background:#16ad55;border:2px solid white;display:grid;place-items:center;width:21px;height:21px}
+#indicator:after{content:"";width:8px;height:4px;transform:rotate(-45deg);margin-top:-2px;border:solid white;border-width:0 0 2px 2px}
+#indicator[data-tone="error"]{background:#e68012}
+#indicator[data-tone="error"]:after{content:"!";transform:none;color:#fff;font-weight:700;height:auto;width:auto;border:0;font-size:13px}
+#indicator[data-tone="busy"],#indicator[data-tone="neutral"]{display:none}
+.about{flex:1;min-width:0}
+h1{font-size:16px;line-height:1.45;font-weight:650;overflow-wrap:anywhere}
+#version{color:#6b6c76;font-size:13px;overflow-wrap:anywhere;margin-top:2px;font-variant-numeric:tabular-nums}
+#check{background:var(--blue);color:white;font-weight:550;white-space:nowrap;border-radius:20px;padding:8px 16px;min-height:36px}
+#check:not(:disabled):hover{background:#005bc4}
+#check:focus-visible{outline-color:white}
+.settings{overflow:hidden}
+.row{width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:10px 16px;position:relative}
+.row+.row:before,#extras .row:before{position:absolute;content:"";left:16px;right:0;top:0;height:1px;background:#e9e9ee}
+#auto i{display:block;height:25px;width:43px;border-radius:20px;background:#c8c9d1;padding:2px;transition:background .16s}
+#auto i:after{content:"";display:block;background:#fff;border-radius:50%;width:21px;height:21px;box-shadow:0 1px 4px #0003;transition:transform .16s}
+#auto[aria-checked=true] i{background:#2cc35b}
+#auto[aria-checked=true] i:after{transform:translateX(18px)}
+#more{color:var(--blue)}
+#more:after{content:"";width:7px;height:7px;transform:rotate(45deg);margin:0 5px 4px 0;border:solid currentColor;border-width:0 1.8px 1.8px 0}
+#more[aria-expanded=true]:after{transform:rotate(225deg);margin-bottom:-4px}
+#extras .row{min-height:42px}
+#extras .row:after{content:"›";color:#9696a0;font-size:19px;line-height:1}
+#forget{color:#c3382d}
+@media(max-width:384px){
+ main{padding:12px;gap:10px}.summary{padding:14px 12px;gap:10px}.brand{width:36px;height:36px}
+ .brand svg{padding:7px;border-radius:10px}h1{font-size:15px}#version{font-size:12px}#check{padding:7px 12px;font-size:13px}
+}
+@media(max-width:305px){.brand{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+ <section class="summary">
+  <div class="brand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"><path d="M4 19v-6m5 6V8m6 11V4m5 15V8"/></svg><i id="indicator" data-tone="neutral"></i></div>
+  <div class="about"><h1 id="status" aria-live="polite">正在读取版本…</h1><p id="version">FlowLedger</p></div>
+  <button id="check" disabled>检查更新</button>
+ </section>
+ <section class="settings">
+  <button id="auto" class="row" role="switch" aria-checked="false" disabled>自动更新<i aria-hidden="true"></i></button>
+  <button id="more" class="row" aria-controls="extras" aria-expanded="false">更多选项</button>
+  <div id="extras" hidden>
+   <button class="row" id="offline" disabled>离线更新</button>
+   <button class="row" id="rollback" disabled>切回初始版本</button>
+   <button class="row" id="forget" hidden>清除旧版凭据</button>
+  </div>
+ </section>
+</main>
+<script>
+'use strict'
+const ui=id=>document.getElementById(id)
+const host=window.chrome?.webview
+const send=action=>host?.postMessage(action)
+function showMore(expanded){
+ ui('more').setAttribute('aria-expanded',String(expanded))
+ ui('extras').hidden=!expanded
+}
+function render({version,status,tone,autoEnabled,busy,rollback,legacy}){
+ ui('version').textContent=version
+ ui('status').textContent=status
+ ui('indicator').dataset.tone=tone
+ ui('check').textContent=busy?'请稍候':'检查更新'
+ ui('check').disabled=ui('offline').disabled=busy||rollback
+ ui('auto').setAttribute('aria-checked',String(autoEnabled))
+ ui('auto').disabled=rollback
+ ui('rollback').textContent=rollback?'恢复新版':'切回初始版本'
+ ui('rollback').disabled=busy
+ ui('forget').hidden=!legacy
+ ui('forget').disabled=busy
+}
+ui('more').onclick=()=>showMore(ui('extras').hidden)
+ui('auto').onclick=()=>send(ui('auto').getAttribute('aria-checked')==='true'?'pause':'enable')
+for(const id of ['check','offline','rollback','forget'])ui(id).onclick=()=>send(id)
+document.onkeydown=e=>{if(e.key==='Escape')send('close')}
+host?.addEventListener('message',event=>render(event.data))
+new ResizeObserver(([entry])=>send('height='+Math.ceil(entry.target.getBoundingClientRect().height*devicePixelRatio))).observe(document.querySelector('main'))
+send('ready')
+</script>
+</html>

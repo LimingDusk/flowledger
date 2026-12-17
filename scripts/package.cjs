@@ -23,7 +23,7 @@ for(const name of ['LICENSE.txt','NOTICE.txt']){
   copy(path.join(nuget,'microsoft.web.webview2','1.0.3537.50',name),app+'WebView2-'+name)
   names.push('WebView2-'+name)
 }
-for(const file of ['index.html','v2core.js','v2ui.js','insight.js','banks.js','v2loader.js','pdf.js','pdf.worker.js','characters.js','demo.js','NOTICE.txt'])names.push('web/'+file)
+for(const file of ['index.html','settings.html','v2core.js','v2ui.js','insight.js','banks.js','v2loader.js','pdf.js','pdf.worker.js','characters.js','demo.js','NOTICE.txt'])names.push('web/'+file)
 const files=names.sort().map(file=>{
   const data=fs.readFileSync(app+file)
   const sha256=crypto.createHash('sha256').update(data).digest('hex')

@@ -82,58 +82,53 @@ namespace FlowLedger.Desktop
                 Padding = new Padding(8, 3, 8, 3)
             };
             string home = Environment.GetEnvironmentVariable("FLOWLEDGER_HOME");
-            string launcher = null;
-            if (!smoke && !string.IsNullOrWhiteSpace(home) && Path.IsPathRooted(home)
-                && !home.StartsWith(@"\\", StringComparison.Ordinal))
-                launcher = Path.Combine(home, "FlowLedger.exe");
-            options.Enabled = File.Exists(launcher);
-            options.Click += (s, e) =>
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo(launcher, "--settings") {
-                        WorkingDirectory = home, UseShellExecute = false
-                    });
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(this, "无法打开更新设置，请重新启动 FlowLedger。\n" + ex.GetType().Name,
-                        "更新设置", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
-            };
-            // Let the analyst finish the current file and export before restarting.
+            options.Enabled = false;
             Version running;
-            if (options.Enabled && Version.TryParse(Environment.GetEnvironmentVariable("FLOWLEDGER_VERSION"), out running))
+            if (!smoke && !string.IsNullOrWhiteSpace(home) && Path.IsPathRooted(home)
+                && !home.StartsWith(@"\\", StringComparison.Ordinal)
+                && File.Exists(Path.Combine(home, "FlowLedger.exe")))
             {
-                var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlowLedger");
-                var path = Path.Combine(root, "win-x64", "ready-version");
-                var updates = new Timer { Interval = 4000 };
-                string lastMessage = message;
-                updates.Tick += (s, e) =>
+                if (!Version.TryParse(Environment.GetEnvironmentVariable("FLOWLEDGER_VERSION"), out running))
+                    running = Updates.Load(AppDomain.CurrentDomain.BaseDirectory).Number;
+                // Keep the settings UI in the signed desktop payload. Older launchers can
+                // receive layout fixes without the user having to replace the portable app.
+                var service = new UpdateService(home, running);
+                UpdatePanel panel = null;
+                browser.CoreWebView2InitializationCompleted += (s,e) => options.Enabled = e.IsSuccess;
+                options.Click += (s,e) =>
                 {
+                    if (panel != null && !panel.IsDisposed) { panel.Activate(); return; }
                     try
                     {
-                        bool rollback = File.Exists(Path.Combine(root, "use-packaged"));
-                        string label = rollback ? "已选择随包版本 · 重启生效" :
-                            File.Exists(Path.Combine(root, "paused")) ? "已暂停自动更新" : "已启用启动时自动更新";
-                        string text = "FlowLedger  v" + running + "   ·   " + label;
-                        if (status.Text == lastMessage && lastMessage != text)
-                            status.Text = status.ToolTipText = lastMessage = text;
-
-                        Version next = null;
-                        bool ready = !rollback && File.Exists(path) && Version.TryParse(File.ReadAllText(path), out next)
-                            && next > running && Directory.Exists(Path.Combine(root, "win-x64", next.ToString()));
-                        string button = ready ? "v" + next + " 已就绪 · 更新设置" : "更新设置";
-                        if (options.Text != button)
-                        {
-                            options.Text = button;
-                            options.ToolTipText = ready ? "请先导出当前结果，下次打开时启用新版。" : "更新设置";
-                        }
+                        panel = new UpdatePanel(browser.CoreWebView2.Environment,service);
+                        panel.Show(this);
                     }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                    catch (Exception)
+                    {
+                        panel?.Dispose();
+                        MessageBox.Show(this,"请重启软件后再试。","更新设置");
+                    }
                 };
+                var updates = new Timer { Interval = 1800 };
+                string lastMessage = message;
+                Action refresh = () =>
+                {
+                    var state = service.Snapshot();
+                    string text = state.version + (state.rollback ? "   ·   " + state.status :
+                        state.autoEnabled ? "" : "   ·   自动更新已关");
+                    if (status.Text == lastMessage && lastMessage != text)
+                        status.Text = status.ToolTipText = lastMessage = text;
+                    bool ready = state.tone == "ready";
+                    string button = ready ? "新版已就绪 · 更新设置" : "更新设置";
+                    if (options.Text != button)
+                    {
+                        options.Text = button;
+                        options.ToolTipText = ready ? "请先导出当前结果，下次打开时启用新版。" : "更新设置";
+                    }
+                };
+                updates.Tick += (s, e) => refresh();
                 FormClosed += (s, e) => updates.Dispose();
+                refresh();
                 updates.Start();
             }
             strip.Items.Add(status);
